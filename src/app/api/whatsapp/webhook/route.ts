@@ -1,14 +1,9 @@
 import crypto from "crypto";
-import { after } from "next/server";
-import { readDb, recordChatExchange, recordCustomerMessage } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
-import { generateBotReply, type ChatTurn } from "@/lib/bot";
-import { alertHandoff } from "@/lib/notify";
 import { sendWhatsApp } from "@/lib/whatsapp";
+import { handleWhatsAppInbound, type InboundKind } from "@/lib/whatsappAgent";
 
 export const runtime = "nodejs";
-
-type Inbound = { phone: string; name: string; city: string; text: string };
 
 /** Meta Cloud API webhook verification handshake. */
 export async function GET(req: Request) {
@@ -26,7 +21,8 @@ export async function GET(req: Request) {
 
 /**
  * Inbound messages from Meta Cloud API (signed with X-Hub-Signature-256), Twilio
- * (signed with X-Twilio-Signature), or the admin Settings simulator (requires a session).
+ * (signed with X-Twilio-Signature), or the admin test phone / Settings simulator (requires a session).
+ * All of them go through the UK WhatsApp agent in lib/whatsappAgent.ts.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -38,13 +34,23 @@ export async function POST(req: Request) {
       return Response.json({ error: "Invalid signature" }, { status: 403 });
     }
     const phone = (params.get("From") || "").replace(/^whatsapp:/i, "");
-    const text = params.get("Body") || "";
-    if (!phone || !text.trim()) return twiml();
+    const text = params.get("ButtonText") || params.get("Body") || "";
+    const media = params.get("MediaContentType0") || "";
+    const kind: InboundKind = media
+      ? mediaKind(media.split("/")[0])
+      : params.get("Latitude")
+      ? "location"
+      : "text";
+    if (!phone || (kind === "text" && !text.trim())) return twiml();
+    if (seenBefore(params.get("MessageSid"))) return twiml();
 
-    const { reply } = await handleInbound(
-      { phone, name: params.get("ProfileName") || phone, city: "UK · WhatsApp", text },
-      "TWILIO"
-    );
+    const { reply } = await handleWhatsAppInbound({
+      phone,
+      name: params.get("ProfileName") || phone,
+      text,
+      kind,
+      channelLabel: "TWILIO",
+    });
     return twiml(reply ?? undefined);
   }
 
@@ -56,18 +62,28 @@ export async function POST(req: Request) {
     const value = JSON.parse(raw)?.entry?.[0]?.changes?.[0]?.value;
     const msg = value?.messages?.[0];
     // Delivery/read status callbacks carry no message; acknowledge so Meta doesn't retry.
-    if (!msg?.text?.body) return Response.json({ status: "ignored" });
+    if (!msg) return Response.json({ status: "ignored" });
+    // Meta retries a webhook it thinks failed; don't answer the same message twice.
+    if (seenBefore(msg.id)) return Response.json({ status: "duplicate" });
+
+    const text: string =
+      msg.text?.body ??
+      msg.button?.text ??
+      msg.interactive?.button_reply?.title ??
+      msg.interactive?.list_reply?.title ??
+      msg.image?.caption ??
+      "";
+    const kind: InboundKind =
+      msg.type === "text" || msg.type === "button" || msg.type === "interactive" ? "text" : mediaKind(msg.type);
 
     const phone = `+${String(msg.from).replace(/^\+/, "")}`;
-    const result = await handleInbound(
-      {
-        phone,
-        name: value.contacts?.[0]?.profile?.name || phone,
-        city: "UK · WhatsApp",
-        text: msg.text.body,
-      },
-      "WA CLOUD"
-    );
+    const result = await handleWhatsAppInbound({
+      phone,
+      name: value.contacts?.[0]?.profile?.name || phone,
+      text: kind === "image" ? "" : text,
+      kind,
+      channelLabel: "WA CLOUD",
+    });
     const sent = result.reply ? (await sendWhatsApp(phone, result.reply)).ok : false;
     return Response.json({ status: "processed", conversationId: result.conversationId, sent });
   }
@@ -75,73 +91,39 @@ export async function POST(req: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
-  let body: Partial<Inbound>;
+  let body: Partial<{ phone: string; name: string; text: string; kind: InboundKind; test: boolean }>;
   try {
     body = JSON.parse(raw);
   } catch {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  if (!body.text?.trim()) {
+  const kind = body.kind ?? "text";
+  if (kind === "text" && !body.text?.trim()) {
     return Response.json({ status: "ignored", reason: "Empty message text" });
   }
-  const result = await handleInbound(
-    {
-      phone: body.phone || "+44 7700 900412",
-      name: body.name || "WhatsApp Customer",
-      city: body.city || "UK · WhatsApp",
-      text: body.text,
-    },
-    "SIMULATOR"
-  );
+  const result = await handleWhatsAppInbound({
+    phone: body.phone || "+44 7700 900412",
+    name: body.name || "WhatsApp Customer",
+    text: body.text || "",
+    kind,
+    channelLabel: body.test ? "TEST PHONE" : "SIMULATOR",
+    test: body.test,
+  });
   return Response.json({ status: "processed", ...result });
 }
 
-/** Returns the bot's reply, or null when a person has the thread and the bot should stay quiet. */
-async function handleInbound(msg: Inbound, channelLabel: string) {
-  const sessionId = `wa-${msg.phone.replace(/[^0-9]/g, "").slice(-10)}`;
-  const db = await readDb({
-    lists: ["kbArticles", "conversations"],
-    ids: { conversations: [sessionId] },
-  });
-  const thread = db.conversations.find(c => c.id === sessionId);
+function mediaKind(type: string): InboundKind {
+  return (["image", "audio", "video", "document", "sticker", "location"] as const).find(k => k === type) ?? "other";
+}
 
-  if (thread && (thread.status === "human" || thread.status === "waiting")) {
-    const conv = await recordCustomerMessage({
-      sessionId,
-      channel: "wa",
-      userName: msg.name,
-      phone: msg.phone,
-      city: msg.city,
-      text: msg.text,
-    });
-    return { conversationId: conv.id, reply: null, escalated: false };
-  }
-
-  const history: ChatTurn[] = (thread?.messages ?? [])
-    .slice(-20)
-    .map(m => ({ role: m.from === "client" ? "user" : "assistant", content: m.text }));
-  const reply = await generateBotReply({
-    db,
-    turns: [...history, { role: "user", content: msg.text }],
-  });
-
-  const conv = await recordChatExchange({
-    sessionId,
-    channel: "wa",
-    userName: msg.name,
-    phone: msg.phone,
-    city: msg.city,
-    userText: msg.text,
-    botText: reply.text,
-    meta: `${reply.label} · ${channelLabel}`,
-    escalated: reply.escalated,
-    escalationReason: reply.escalationReason,
-    priceCard: reply.priceCard,
-  });
-  if (reply.escalated) {
-    after(() => alertHandoff(db.settings, conv, reply.escalationReason ?? "Escalated", msg.text));
-  }
-  return { conversationId: conv.id, reply: reply.text, escalated: reply.escalated };
+// Per-instance memory is enough to swallow Meta/Twilio's quick retries.
+const recentIds: string[] = [];
+function seenBefore(id: string | null | undefined): boolean {
+  if (!id) return false;
+  if (recentIds.includes(id)) return true;
+  recentIds.push(id);
+  if (recentIds.length > 500) recentIds.shift();
+  return false;
 }
 
 function safeEqual(a: string, b: string): boolean {

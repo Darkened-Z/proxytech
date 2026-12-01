@@ -50,6 +50,16 @@ function hoursNote(db: DatabaseSchema): string {
     : `Our advisors are offline right now${h.nextOpen ? ` and back ${h.nextOpen}` : ""}. If the customer needs a person, say an advisor will reply ${h.nextOpen ? h.nextOpen : "when we reopen"} — never promise a faster callback.`;
 }
 
+const WHATSAPP_NOTE = () => {
+  const url = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(/\/$/, "");
+  return `CHANNEL: WhatsApp, UK customer.
+- Keep replies short (under 90 words) and easy to read on a phone. No tables, no headings, no markdown links.
+- Use *single asterisks* for bold, sparingly. Prices in £ with UK spelling.
+- Never ask for card, bank or one-time-code details on WhatsApp.
+- To buy, point them to ${url}/checkout or offer an advisor ("reply 5"). To track an order, ask for the order number starting 3UK-.
+- Remind them they can reply MENU for options when it helps.`;
+};
+
 /** The API needs a user turn first; the widget's greeting is an assistant turn, so drop leading assistant turns. */
 function normalise(turns: ChatTurn[]): ChatTurn[] {
   const first = turns.findIndex(t => t.role === "user");
@@ -73,6 +83,7 @@ export async function generateBotReply(opts: {
   turns: ChatTurn[];
   previewPrompt?: string;
   onToken?: (text: string) => void;
+  channel?: "web" | "whatsapp";
 }): Promise<BotReply> {
   const { db, onToken } = opts;
   const cfg = db.botConfig;
@@ -119,6 +130,7 @@ export async function generateBotReply(opts: {
           cache_control: { type: "ephemeral" },
         },
         { type: "text", text: hoursNote(db) },
+        ...(opts.channel === "whatsapp" ? [{ type: "text" as const, text: WHATSAPP_NOTE() }] : []),
       ],
       messages: turns,
       ...(usesFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),

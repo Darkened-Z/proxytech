@@ -71,7 +71,8 @@ export async function POST(req: Request) {
       });
     } else {
       // Website chat picks agent messages up by polling; WhatsApp has to be pushed.
-      if (body.from === "agent" && conv.channel === "wa") {
+      // Test-phone threads live only in the admin test phone, so there's nothing to push.
+      if (body.from === "agent" && conv.channel === "wa" && !conv.tags?.includes("Test phone")) {
         const result = await sendWhatsApp(conv.phone, body.text);
         if (!result.ok) deliveryError = result.error;
       }

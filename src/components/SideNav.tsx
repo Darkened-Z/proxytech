@@ -25,6 +25,14 @@ function NavIcon({ type }: { type: string }) {
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
       );
+    case "whatsapp":
+      return (
+        <svg {...props}>
+          <rect x="6" y="2" width="12" height="20" rx="2.5" />
+          <path d="M9.5 9.5h5M9.5 13h3" />
+          <line x1="11" y1="18.5" x2="13" y2="18.5" />
+        </svg>
+      );
     case "orders":
       return (
         <svg {...props}>
@@ -119,7 +127,10 @@ type NavItem = { href: string; label: string; type: string; count?: keyof Counts
 const NAV: { label: string; items: NavItem[] }[] = [
   {
     label: "Inbox",
-    items: [{ href: "/admin", label: "Conversations", type: "conversations", count: "conversations", hot: true }],
+    items: [
+      { href: "/admin", label: "Conversations", type: "conversations", count: "conversations", hot: true },
+      { href: "/admin/whatsapp", label: "WhatsApp agent", type: "whatsapp" },
+    ],
   },
   {
     label: "Sales",
