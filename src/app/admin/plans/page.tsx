@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { phoneDeals, simOnlyPlans, type Network } from "@/lib/plans";
+import type { Network } from "@/lib/plans";
+import type { Catalogue, CatalogueState } from "@/lib/catalogue";
+import { CatalogueControls } from "@/components/CatalogueControls";
 
 type Kind = "All" | "Contract" | "SIM only";
 const kinds: Kind[] = ["All", "Contract", "SIM only"];
@@ -19,39 +21,41 @@ type Row = {
   tag?: string;
 };
 
-const contractRows: Row[] = phoneDeals.map(d => ({
-  id: d.id,
-  network: d.network,
-  title: `${d.model} · ${d.storageGb} GB`,
-  sub: `${d.colour} · ${d.dataGb === "unlimited" ? "Unlimited" : d.dataGb + "GB"}${d.fiveG ? " 5G" : ""} · Unlimited mins & texts`,
-  monthly: d.monthly,
-  monthlyLabel: `£${d.monthly.toFixed(d.monthly % 1 ? 2 : 0)} / mo`,
-  contractLabel: `${d.contractMonths}m · £${d.upfront} upfront`,
-  extraRight: d.totalCost ? `Total £${d.totalCost.toLocaleString()}` : "",
-  kind: "Contract",
-  tag: d.tags?.[0],
-}));
+function toRows({ phoneDeals, simOnlyPlans }: Catalogue): Row[] {
+  const contractRows: Row[] = phoneDeals.map(d => ({
+    id: d.id,
+    network: d.network,
+    title: `${d.model} · ${d.storageGb} GB`,
+    sub: `${d.colour} · ${d.dataGb === "unlimited" ? "Unlimited" : d.dataGb + "GB"}${d.fiveG ? " 5G" : ""} · Unlimited mins & texts`,
+    monthly: d.monthly,
+    monthlyLabel: `£${d.monthly.toFixed(d.monthly % 1 ? 2 : 0)} / mo`,
+    contractLabel: `${d.contractMonths}m · £${d.upfront} upfront`,
+    extraRight: d.totalCost ? `Total £${d.totalCost.toLocaleString()}` : "",
+    kind: "Contract",
+    tag: d.tags?.[0],
+  }));
 
-const simRows: Row[] = simOnlyPlans.map(p => ({
-  id: p.id,
-  network: p.network,
-  title: `${p.network} · ${p.contractMonths === 1 ? "Rolling 30-day SIM" : `${p.contractMonths}-month SIM`}`,
-  sub: `${p.dataGb === "unlimited" ? "Unlimited" : p.dataGb + "GB"}${p.fiveG ? " 5G" : ""} · Unlimited mins & texts`,
-  monthly: p.monthly,
-  monthlyLabel: `£${p.monthly.toFixed(p.monthly % 1 ? 2 : 0)} / mo`,
-  contractLabel: p.contractMonths === 1 ? "Rolling · £0 upfront" : `${p.contractMonths}m · £0 upfront`,
-  extraRight: p.cashback ? `£${p.cashback} cashback` : "",
-  kind: "SIM only",
-  tag: "sim-only",
-}));
+  const simRows: Row[] = simOnlyPlans.map(p => ({
+    id: p.id,
+    network: p.network,
+    title: `${p.network} · ${p.contractMonths === 1 ? "Rolling 30-day SIM" : `${p.contractMonths}-month SIM`}`,
+    sub: `${p.dataGb === "unlimited" ? "Unlimited" : p.dataGb + "GB"}${p.fiveG ? " 5G" : ""} · Unlimited mins & texts`,
+    monthly: p.monthly,
+    monthlyLabel: `£${p.monthly.toFixed(p.monthly % 1 ? 2 : 0)} / mo`,
+    contractLabel: p.contractMonths === 1 ? "Rolling · £0 upfront" : `${p.contractMonths}m · £0 upfront`,
+    extraRight: p.cashback ? `£${p.cashback} cashback` : "",
+    kind: "SIM only",
+    tag: "sim-only",
+  }));
 
-const baseRows: Row[] = [...contractRows, ...simRows];
+  return [...contractRows, ...simRows];
+}
 const networks: (Network | "All")[] = ["All", "Three", "Vodafone", "Talkmobile", "EE", "O2", "SMARTY"];
 
 export default function PlansPage() {
   const [customRows, setCustomRows] = useState<Row[]>([]);
-  const [lastSynced, setLastSynced] = useState<string>("Aug 24, 14:00");
-  const [syncing, setSyncing] = useState(false);
+  const [baseRows, setBaseRows] = useState<Row[]>([]);
+  const [catState, setCatState] = useState<CatalogueState | null>(null);
   const [showAdd, setShowAdd] = useState(false);
 
   const [newKind, setNewKind] = useState<"Contract" | "SIM only">("Contract");
@@ -71,7 +75,8 @@ export default function PlansPage() {
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.customPlans)) setCustomRows(data.customPlans);
-      if (data.lastCatalogueSync) setLastSynced(data.lastCatalogueSync);
+      if (data.catalogue) setBaseRows(toRows(data.catalogue));
+      if (data.state) setCatState(data.state);
     } catch {
       // ignore
     }
@@ -81,7 +86,7 @@ export default function PlansPage() {
     loadCatalogue();
   }, [loadCatalogue]);
 
-  const allRows = useMemo(() => [...customRows, ...baseRows], [customRows]);
+  const allRows = useMemo(() => [...customRows, ...baseRows], [customRows, baseRows]);
 
   const visible = useMemo(() => {
     let rows = allRows;
@@ -90,23 +95,6 @@ export default function PlansPage() {
     rows = [...rows].sort((a, b) => (sort === "price-asc" ? a.monthly - b.monthly : b.monthly - a.monthly));
     return rows;
   }, [allRows, kind, network, sort]);
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/catalogue", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "sync" }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.lastCatalogueSync) setLastSynced(data.lastCatalogueSync);
-      }
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleAddPlan = async () => {
     if (!newTitle.trim()) return;
@@ -138,18 +126,17 @@ export default function PlansPage() {
         <h1>
           Plans &amp; SIMs
           <span>
-            · {allRows.length} tariffs · synced {lastSynced}
+            · {allRows.length} tariffs{catState ? ` · live v${catState.live.version}` : ""}
           </span>
         </h1>
         <div className="actions">
-          <button className="btn" onClick={handleSync} disabled={syncing}>
-            {syncing ? "Syncing…" : "Sync from Fonehouse"}
-          </button>
           <button className="btn primary" onClick={() => setShowAdd(v => !v)}>
             {showAdd ? "Cancel" : "+ Add plan"}
           </button>
         </div>
       </div>
+
+      <CatalogueControls state={catState} onChange={loadCatalogue} />
 
       {showAdd && (
         <div

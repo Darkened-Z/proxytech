@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { phoneModels, refurbPhones, simFreePhones, type Brand } from "@/lib/plans";
+import type { Brand } from "@/lib/plans";
+import type { Catalogue, CatalogueState } from "@/lib/catalogue";
+import { CatalogueControls } from "@/components/CatalogueControls";
 
 type Kind = "All" | "New" | "SIM-free" | "Refurbished";
 const kinds: Kind[] = ["All", "New", "SIM-free", "Refurbished"];
@@ -17,42 +19,44 @@ type Row = {
   kind: "New" | "SIM-free" | "Refurbished";
 };
 
-const newRows: Row[] = phoneModels.map(m => ({
-  id: `M-${m.model.replace(/\s+/g, "-")}`,
-  brand: m.brand,
-  name: m.model,
-  variant: `${m.storages[0] ?? "—"} GB · ${m.colours[0] ?? "—"}`,
-  price: `from £${m.fromMonthly.toFixed(m.fromMonthly % 1 ? 2 : 0)} / mo`,
-  meta: m.simFreeFrom ? `SIM-free from £${m.simFreeFrom.toLocaleString()}` : "Contract only",
-  kind: "New",
-}));
+function toRows({ phoneModels, simFreePhones, refurbPhones }: Catalogue): Row[] {
+  const newRows: Row[] = phoneModels.map(m => ({
+    id: `M-${m.model.replace(/\s+/g, "-")}`,
+    brand: m.brand,
+    name: m.model,
+    variant: `${m.storages[0] ?? "—"} GB · ${m.colours[0] ?? "—"}`,
+    price: `from £${m.fromMonthly.toFixed(m.fromMonthly % 1 ? 2 : 0)} / mo`,
+    meta: m.simFreeFrom ? `SIM-free from £${m.simFreeFrom.toLocaleString()}` : "Contract only",
+    kind: "New",
+  }));
 
-const simFreeRows: Row[] = simFreePhones.map(p => ({
-  id: p.id,
-  brand: p.brand,
-  name: p.model,
-  variant: `${p.storageGb ? p.storageGb + " GB · " : ""}${p.colours.join(" / ") || "—"}`,
-  price: `£${p.price.toLocaleString(undefined, { minimumFractionDigits: p.price % 1 ? 2 : 0 })}`,
-  meta: "SIM-free · outright",
-  kind: "SIM-free",
-}));
+  const simFreeRows: Row[] = simFreePhones.map(p => ({
+    id: p.id,
+    brand: p.brand,
+    name: p.model,
+    variant: `${p.storageGb ? p.storageGb + " GB · " : ""}${p.colours.join(" / ") || "—"}`,
+    price: `£${p.price.toLocaleString(undefined, { minimumFractionDigits: p.price % 1 ? 2 : 0 })}`,
+    meta: "SIM-free · outright",
+    kind: "SIM-free",
+  }));
 
-const refurbRows: Row[] = refurbPhones.map(p => ({
-  id: p.id,
-  brand: p.brand,
-  name: p.model,
-  variant: `${p.storageGb} GB · ${p.colour}`,
-  price: `£${p.simFreePrice.toLocaleString()}`,
-  meta: `${p.grade} · SIM-free`,
-  kind: "Refurbished",
-}));
+  const refurbRows: Row[] = refurbPhones.map(p => ({
+    id: p.id,
+    brand: p.brand,
+    name: p.model,
+    variant: `${p.storageGb} GB · ${p.colour}`,
+    price: `£${p.simFreePrice.toLocaleString()}`,
+    meta: `${p.grade} · SIM-free`,
+    kind: "Refurbished",
+  }));
 
-const baseRows: Row[] = [...newRows, ...simFreeRows, ...refurbRows];
+  return [...newRows, ...simFreeRows, ...refurbRows];
+}
 
 export default function DevicesPage() {
   const [customRows, setCustomRows] = useState<Row[]>([]);
-  const [lastSynced, setLastSynced] = useState("Aug 24, 14:00");
-  const [syncing, setSyncing] = useState(false);
+  const [baseRows, setBaseRows] = useState<Row[]>([]);
+  const [catState, setCatState] = useState<CatalogueState | null>(null);
   const [showAdd, setShowAdd] = useState(false);
 
   const [newBrand, setNewBrand] = useState<Brand>("Apple");
@@ -70,7 +74,8 @@ export default function DevicesPage() {
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.customDevices)) setCustomRows(data.customDevices);
-      if (data.lastCatalogueSync) setLastSynced(data.lastCatalogueSync);
+      if (data.catalogue) setBaseRows(toRows(data.catalogue));
+      if (data.state) setCatState(data.state);
     } catch {
       // ignore
     }
@@ -80,7 +85,7 @@ export default function DevicesPage() {
     loadCatalogue();
   }, [loadCatalogue]);
 
-  const allRows = useMemo(() => [...customRows, ...baseRows], [customRows]);
+  const allRows = useMemo(() => [...customRows, ...baseRows], [customRows, baseRows]);
 
   const visible = useMemo(() => {
     let rows = allRows;
@@ -88,23 +93,6 @@ export default function DevicesPage() {
     if (brand !== "All") rows = rows.filter(r => r.brand === brand);
     return rows;
   }, [allRows, kind, brand]);
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/catalogue", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "sync" }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.lastCatalogueSync) setLastSynced(data.lastCatalogueSync);
-      }
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleAddDevice = async () => {
     if (!newName.trim()) return;
@@ -135,18 +123,17 @@ export default function DevicesPage() {
         <h1>
           Devices
           <span>
-            · {allRows.length} SKUs · synced {lastSynced}
+            · {allRows.length} SKUs{catState ? ` · live v${catState.live.version}` : ""}
           </span>
         </h1>
         <div className="actions">
-          <button className="btn" onClick={handleSync} disabled={syncing}>
-            {syncing ? "Syncing…" : "Sync from Fonehouse"}
-          </button>
           <button className="btn primary" onClick={() => setShowAdd(v => !v)}>
             {showAdd ? "Cancel" : "+ Add device"}
           </button>
         </div>
       </div>
+
+      <CatalogueControls state={catState} onChange={loadCatalogue} />
 
       {showAdd && (
         <div

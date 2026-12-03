@@ -1,5 +1,7 @@
 import { SIM_ONLY_OFFERS } from "./simPlans";
-// Plan catalogue sourced from fonehouse.co.uk (snapshot: 2026-08-24).
+// Built-in catalogue snapshot from fonehouse.co.uk (2026-08-24), plus the catalogue types.
+// This is only the fallback: the bot, storefront and admin read the published catalogue
+// through src/lib/catalogue.ts, and this data is used until something is published there.
 // Prices are GBP. Monthly prices annotated with a rise schedule where Fonehouse
 // disclosed one (typical: April 2027 and April 2028 increments).
 //
@@ -364,41 +366,3 @@ export const refurbPhones: RefurbPhone[] = [
   { id: "refurb-pixel-9-pro-xl-128-obs-good", brand: "Google", model: "Pixel 9 Pro XL", storageGb: 128, colour: "Obsidian",  grade: "Good",      simFreePrice: 460, url: "/refurbished-phones/google-pixel-9-pro-xl?grade=good&capacity=128gb&colour=obsidian" },
   { id: "refurb-pixel-9a-128-obs-exc",        brand: "Google", model: "Pixel 9a",       storageGb: 128, colour: "Obsidian",  grade: "Excellent", simFreePrice: 260, url: "/refurbished-phones/google-pixel-9a?grade=excellent&capacity=128gb&colour=obsidian" },
 ];
-
-// ---------------------------------------------------------------------------
-//  Helpers
-// ---------------------------------------------------------------------------
-
-export const SOURCE_HOST = "https://www.fonehouse.co.uk";
-
-export function absUrl(path: string): string {
-  return path.startsWith("http") ? path : `${SOURCE_HOST}${path}`;
-}
-
-export function findDealsByModel(query: string): PhoneDeal[] {
-  const q = query.toLowerCase();
-  return phoneDeals.filter(d => d.model.toLowerCase().includes(q));
-}
-
-export function cheapestFor(model: string): PhoneDeal | undefined {
-  return findDealsByModel(model).sort((a, b) => a.monthly - b.monthly)[0];
-}
-
-export function dealsByNetwork(network: Network): PhoneDeal[] {
-  return phoneDeals.filter(d => d.network === network);
-}
-
-export function dealsByBrand(brand: Brand): PhoneDeal[] {
-  return phoneDeals.filter(d => d.brand === brand);
-}
-
-export function dealsUnder(monthlyCap: number): PhoneDeal[] {
-  return phoneDeals.filter(d => d.monthly <= monthlyCap).sort((a, b) => a.monthly - b.monthly);
-}
-
-// A one-liner the chat widget can quote back to a customer.
-export function summariseDeal(d: PhoneDeal): string {
-  const data = d.dataGb === "unlimited" ? "Unlimited" : `${d.dataGb}GB`;
-  const up = d.upfront > 0 ? ` (£${d.upfront} upfront)` : "";
-  return `${d.model} ${d.storageGb}GB ${d.colour} on ${d.network} — £${d.monthly.toFixed(2)}/mo${up}, ${d.contractMonths} months, ${data}${d.fiveG ? " 5G" : ""}, unlimited mins & texts.`;
-}

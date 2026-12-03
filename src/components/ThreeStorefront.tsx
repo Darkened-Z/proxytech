@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ThreeLogo } from "./ThreeLogo";
 import { ChatWidget } from "./ChatWidget";
 import { WhatsAppFloat } from "./WhatsAppButton";
-import { simOnlyPlans, refurbPhones } from "@/lib/plans";
+import type { RefurbPhone, SimOnlyPlan } from "@/lib/plans";
 import { PhoneArt } from "./PhoneArt";
 import { DEVICE_CATALOGUE, type DeviceDetail } from "@/lib/deviceDetails";
 import { LINEUP, SERIES_ORDER } from "@/lib/lineup";
@@ -197,7 +197,13 @@ const QUICK_CATEGORIES: { label: string; iconKey: string; href?: string; query?:
   { label: "Staff Portal Hub", iconKey: "staff", href: "/admin" },
 ];
 
-export function ThreeStorefront() {
+export function ThreeStorefront({
+  simOnlyPlans,
+  refurbPhones,
+}: {
+  simOnlyPlans: SimOnlyPlan[];
+  refurbPhones: RefurbPhone[];
+}) {
   const [division, setDivision] = useState<"personal" | "business">("personal");
   const [openMenu, setOpenMenu] = useState<"shop" | "why" | "help" | null>(null);
   const [showMy3, setShowMy3] = useState(false);

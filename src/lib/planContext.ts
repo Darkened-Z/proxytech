@@ -1,13 +1,8 @@
-// Compact string catalogue of every deal in plans.ts, formatted for the model.
-// Kept as a single derived string so the system prompt stays cache-friendly.
+// Compact string catalogue of every deal in the live catalogue, formatted for the model.
+// Built once per catalogue object, so the system prompt stays byte-identical (and prompt-cached)
+// until a new catalogue is published.
 
-import {
-  phoneDeals,
-  phoneModels,
-  simOnlyPlans,
-  simFreePhones,
-  refurbPhones,
-} from "./plans";
+import type { Catalogue } from "./catalogue";
 import { storefrontCatalogue } from "./productSearch";
 
 function money(n: number): string {
@@ -18,64 +13,60 @@ function data(d: number | "unlimited"): string {
   return d === "unlimited" ? "Unlimited" : `${d}GB`;
 }
 
-const dealsLines = phoneDeals.map(d => {
-  const rise = d.priceRises?.length
-    ? ` (→${money(d.priceRises[0].monthly)} Apr'27, →${money(d.priceRises[1]?.monthly ?? d.priceRises[0].monthly)} Apr'28)`
-    : "";
-  const total = d.totalCost ? `, total ${money(d.totalCost)}` : "";
-  const tags = d.tags?.length ? ` [${d.tags.join(",")}]` : "";
-  return `- ${d.model} ${d.storageGb}GB ${d.colour} · ${d.network} · ${money(d.monthly)}/mo${rise}, ${money(d.upfront)} upfront, ${d.contractMonths}m, ${data(d.dataGb)}${d.fiveG ? " 5G" : ""}, unlimited mins & texts${total}${tags}`;
-});
+function build(cat: Catalogue): string {
+  const dealsLines = cat.phoneDeals.map(d => {
+    const rise = d.priceRises?.length
+      ? ` (→${money(d.priceRises[0].monthly)} Apr'27, →${money(d.priceRises[1]?.monthly ?? d.priceRises[0].monthly)} Apr'28)`
+      : "";
+    const total = d.totalCost ? `, total ${money(d.totalCost)}` : "";
+    const tags = d.tags?.length ? ` [${d.tags.join(",")}]` : "";
+    return `- ${d.model} ${d.storageGb}GB ${d.colour} · ${d.network} · ${money(d.monthly)}/mo${rise}, ${money(d.upfront)} upfront, ${d.contractMonths}m, ${data(d.dataGb)}${d.fiveG ? " 5G" : ""}, unlimited mins & texts${total}${tags}`;
+  });
 
-const modelLines = phoneModels.map(m => {
-  const sf = m.simFreeFrom ? `, SIM-free from ${money(m.simFreeFrom)}` : "";
-  const cols = m.colours.length ? ` · ${m.colours.join("/")}` : "";
-  const storages = m.storages.length ? ` · ${m.storages.map(s => s + "GB").join("/")}` : "";
-  return `- ${m.brand} ${m.model}${storages}${cols} · from ${money(m.fromMonthly)}/mo${sf}`;
-});
+  const modelLines = cat.phoneModels.map(m => {
+    const sf = m.simFreeFrom ? `, SIM-free from ${money(m.simFreeFrom)}` : "";
+    const cols = m.colours.length ? ` · ${m.colours.join("/")}` : "";
+    const storages = m.storages.length ? ` · ${m.storages.map(s => s + "GB").join("/")}` : "";
+    return `- ${m.brand} ${m.model}${storages}${cols} · from ${money(m.fromMonthly)}/mo${sf}`;
+  });
 
-const simLines = simOnlyPlans.map(p => {
-  const rise = p.priceRises?.length
-    ? ` (→${money(p.priceRises[0].monthly)} Apr'27, →${money(p.priceRises[1]?.monthly ?? p.priceRises[0].monthly)} Apr'28)`
-    : "";
-  const term = p.contractMonths === 1 ? "rolling 30-day" : `${p.contractMonths}-month`;
-  const cb = p.cashback ? `, £${p.cashback} cashback` : "";
-  return `- ${p.network} ${term} · ${money(p.monthly)}/mo${rise} · ${data(p.dataGb)}${p.fiveG ? " 5G" : ""}, unlimited mins & texts, ${money(p.upfront)} upfront${cb}`;
-});
+  const simLines = cat.simOnlyPlans.map(p => {
+    const rise = p.priceRises?.length
+      ? ` (→${money(p.priceRises[0].monthly)} Apr'27, →${money(p.priceRises[1]?.monthly ?? p.priceRises[0].monthly)} Apr'28)`
+      : "";
+    const term = p.contractMonths === 1 ? "rolling 30-day" : `${p.contractMonths}-month`;
+    const cb = p.cashback ? `, £${p.cashback} cashback` : "";
+    return `- ${p.network} ${term} · ${money(p.monthly)}/mo${rise} · ${data(p.dataGb)}${p.fiveG ? " 5G" : ""}, unlimited mins & texts, ${money(p.upfront)} upfront${cb}`;
+  });
 
-const simFreeLines = simFreePhones.map(p => {
-  const sto = p.storageGb ? ` ${p.storageGb}GB` : "";
-  return `- ${p.brand} ${p.model}${sto} · ${p.colours.join("/") || "—"} · ${money(p.price)} SIM-free`;
-});
+  const simFreeLines = cat.simFreePhones.map(p => {
+    const sto = p.storageGb ? ` ${p.storageGb}GB` : "";
+    return `- ${p.brand} ${p.model}${sto} · ${p.colours.join("/") || "—"} · ${money(p.price)} SIM-free`;
+  });
 
-const refurbLines = refurbPhones.map(p =>
-  `- ${p.brand} ${p.model} ${p.storageGb}GB ${p.colour} · ${p.grade} · ${money(p.simFreePrice)} SIM-free`
-);
+  const refurbLines = cat.refurbPhones.map(
+    p => `- ${p.brand} ${p.model} ${p.storageGb}GB ${p.colour} · ${p.grade} · ${money(p.simFreePrice)} SIM-free`
+  );
 
-export const PLAN_CATALOGUE = `
-SHOP PRODUCT PAGES (what customers see on this website; quote these first and link the page):
-${storefrontCatalogue()}
+  const section = (title: string, lines: string[]) => `${title}\n${lines.length ? lines.join("\n") : "- (none in stock right now)"}`;
 
-CONTRACT DEALS (source: fonehouse.co.uk, GBP):
-${dealsLines.join("\n")}
+  return [
+    `SHOP PRODUCT PAGES (what customers see on this website; quote these first and link the page):\n${storefrontCatalogue()}`,
+    section("CONTRACT DEALS (source: fonehouse.co.uk, GBP):", dealsLines),
+    section("MODEL RANGE (starting prices; drill in for full variants):", modelLines),
+    section("SIM-ONLY PLANS:", simLines),
+    section("SIM-FREE (outright):", simFreeLines),
+    section("REFURBISHED (SIM-free):", refurbLines),
+  ].join("\n\n");
+}
 
-MODEL RANGE (starting prices; drill in for full variants):
-${modelLines.join("\n")}
+const built = new WeakMap<Catalogue, string>();
 
-SIM-ONLY PLANS:
-${simLines.join("\n")}
-
-SIM-FREE (outright):
-${simFreeLines.join("\n")}
-
-REFURBISHED (SIM-free, all Google Pixel):
-${refurbLines.join("\n")}
-`.trim();
-
-export const CATALOGUE_STATS = {
-  deals: phoneDeals.length,
-  models: phoneModels.length,
-  simOnly: simOnlyPlans.length,
-  simFree: simFreePhones.length,
-  refurb: refurbPhones.length,
-};
+export function planCatalogueText(cat: Catalogue): string {
+  let text = built.get(cat);
+  if (!text) {
+    text = build(cat);
+    built.set(cat, text);
+  }
+  return text;
+}

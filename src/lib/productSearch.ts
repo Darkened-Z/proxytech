@@ -1,4 +1,4 @@
-import { phoneDeals, type PhoneDeal } from "./plans";
+import type { PhoneDeal } from "./plans";
 import { DEVICE_CATALOGUE, type DeviceDetail } from "./deviceDetails";
 
 /**
@@ -75,9 +75,10 @@ const clean = (model: string) => model.replace(/^(Samsung|Google)\s+/i, "");
 const pageUrl = (slug: string) =>
   `${(process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(/\/$/, "")}/devices/${slug}`;
 
-let index: Product[] | null = null;
+// One index per catalogue: a newly published catalogue gets a fresh one.
+const indexes = new WeakMap<PhoneDeal[], Product[]>();
 
-function buildIndex(): Product[] {
+function buildIndex(phoneDeals: PhoneDeal[]): Product[] {
   const byModel = new Map<string, PhoneDeal[]>();
   for (const d of phoneDeals) byModel.set(d.model, [...(byModel.get(d.model) ?? []), d]);
 
@@ -173,10 +174,14 @@ function quote(p: Product): ProductAnswer {
 }
 
 /** Returns an answer when the text names a phone model; null when it doesn't look like a model question. */
-export function findPhone(text: string): ProductAnswer | null {
+export function findPhone(text: string, phoneDeals: PhoneDeal[]): ProductAnswer | null {
   const q = parse(text, true);
   if (!q) return null;
-  index ??= buildIndex();
+  let index = indexes.get(phoneDeals);
+  if (!index) {
+    index = buildIndex(phoneDeals);
+    indexes.set(phoneDeals, index);
+  }
 
   const sameNumber = index.filter(p => p.number === q.number && familyMatches(q.family, p.family));
   const exact = sameNumber.filter(p => sameVariants(p.variants, q.variants));
