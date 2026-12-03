@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { PLAN_CATALOGUE } from "./planContext";
+import { planCatalogueText } from "./planContext";
+import { getCatalogue, type Catalogue } from "./catalogue";
 import { generateCatalogueReply, type DatabaseSchema } from "./store";
 import { hoursStatus } from "./hours";
 
@@ -24,7 +25,7 @@ export type BotReply = {
   warning?: string;
 };
 
-function stableSystem(db: DatabaseSchema, prompt: string): string {
+function stableSystem(db: DatabaseSchema, cat: Catalogue, prompt: string): string {
   const kb = db.kbArticles.map(k => `- [${k.category}] ${k.title}: ${k.content || ""}`).join("\n");
   return `${prompt}
 
@@ -33,7 +34,7 @@ ${kb}
 
 --- PLAN CATALOGUE (authoritative source; only quote from this list) ---
 
-${PLAN_CATALOGUE}
+${planCatalogueText(cat)}
 
 --- END CATALOGUE ---
 
@@ -126,7 +127,7 @@ export async function generateBotReply(opts: {
       system: [
         {
           type: "text",
-          text: stableSystem(db, opts.previewPrompt?.trim() || cfg.prompt),
+          text: stableSystem(db, await getCatalogue(), opts.previewPrompt?.trim() || cfg.prompt),
           cache_control: { type: "ephemeral" },
         },
         { type: "text", text: hoursNote(db) },

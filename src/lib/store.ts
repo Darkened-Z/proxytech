@@ -16,14 +16,8 @@ import {
   type BroadcastStatus,
   type ConvStatus,
 } from "./mockData";
-import {
-  phoneDeals,
-  simOnlyPlans,
-  simFreePhones,
-  refurbPhones,
-  type PhoneDeal,
-  type SimOnlyPlan,
-} from "./plans";
+import type { PhoneDeal, SimOnlyPlan } from "./plans";
+import { getCatalogue } from "./catalogue";
 import { findPhone } from "./productSearch";
 import { appUrl as appBase } from "./email";
 import { simOnlySummary } from "./simPlans";
@@ -588,7 +582,8 @@ export async function readDb(opts: ReadOptions = {}): Promise<DatabaseSchema> {
 
   const lists = opts.lists ?? DEFAULT_LISTS;
   const [stateRes, listRows] = await Promise.all([
-    sb.from("app_state").select("key,data"),
+    // Only this module's keys: app_state also holds the catalogue (see ./catalogue.ts).
+    sb.from("app_state").select("key,data").in("key", [...STATE_KEYS]),
     Promise.all(lists.map(key => fetchRecords(sb, key, opts.ids?.[key]))),
   ]);
   if (stateRes.error) throw stateRes.error;
@@ -929,6 +924,7 @@ export async function generateCatalogueReply(
 }> {
   const t = userText.trim();
   const { escalateOn } = db.botConfig;
+  const { phoneDeals, simOnlyPlans, simFreePhones, refurbPhones } = await getCatalogue();
 
   // 1. Check escalation triggers
   if (
@@ -1034,7 +1030,7 @@ export async function generateCatalogueReply(
   }
 
   // 3. Match SIM-only queries
-  if (/\b(sim only|sim-only|simo|rolling sim)\b/i.test(t)) {
+  if (simOnlyPlans.length && /\b(sim only|sim-only|simo|rolling sim)\b/i.test(t)) {
     const p: SimOnlyPlan = simOnlyPlans.find(x => x.dataGb === 100) ?? simOnlyPlans[0];
     return {
       reply: `Our SIM only plans, all with **unlimited UK calls & texts** and **£0 upfront**:
@@ -1052,7 +1048,7 @@ ${p.dataGb}GB 5G · Unlimited calls & texts`,
   }
 
   // 4. Match Refurbished queries
-  if (/\b(refurb|refurbished|second hand|used pixel)\b/i.test(t)) {
+  if (refurbPhones.length && /\b(refurb|refurbished|second hand|used pixel)\b/i.test(t)) {
     const r = refurbPhones[0];
     return {
       reply: `We stock SIM-free refurbished Google Pixels from **£150** (Pixel 7a 128 GB Good) up to **£490** (Pixel 10 256 GB Excellent). For example, **${r.brand} ${r.model} ${r.storageGb}GB ${r.colour}** (${r.grade}) is **£${r.simFreePrice}** outright.`,
@@ -1067,7 +1063,7 @@ ${p.dataGb}GB 5G · Unlimited calls & texts`,
   }
 
   // 5. Match SIM-free queries
-  if (/\b(sim free|sim-free|outright|unlocked)\b/i.test(t)) {
+  if (simFreePhones.length && /\b(sim free|sim-free|outright|unlocked)\b/i.test(t)) {
     const sf = simFreePhones[7] ?? simFreePhones[0];
     return {
       reply: `SIM-free outright handsets start at **£79** (Doro Leva E10) up to **£1,656.99** (Galaxy Z Fold8 512 GB). **${sf.brand} ${sf.model} ${sf.storageGb ?? 128}GB** is **£${sf.price}** SIM-free with free next-day delivery.`,
@@ -1077,7 +1073,7 @@ ${p.dataGb}GB 5G · Unlimited calls & texts`,
 
   // 6. A phone model, however it's written ("18 pro max", "s26 ultra"): quote it, or say we don't
   //    sell it and offer the closest models instead of quoting a different phone.
-  const phone = findPhone(t);
+  const phone = findPhone(t, phoneDeals);
   if (phone) {
     return { reply: phone.reply, escalated: false, ...(phone.priceCard ? { priceCard: phone.priceCard } : {}) };
   }

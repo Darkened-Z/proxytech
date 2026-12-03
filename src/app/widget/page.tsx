@@ -1,9 +1,11 @@
 import { TopBar } from "@/components/TopBar";
 import { ChatWidget } from "@/components/ChatWidget";
-import { phoneDeals, simOnlyPlans, refurbPhones } from "@/lib/plans";
+import { getCatalogue, type Catalogue } from "@/lib/catalogue";
 
-// Build the fake storefront directly off the Fonehouse catalogue so the grid
-// stays in sync with plans.ts. Picks a spread across brand / network / price
+export const dynamic = "force-dynamic";
+
+// Build the fake storefront directly off the live Fonehouse catalogue so the grid
+// matches what the bot quotes. Picks a spread across brand / network / price
 // tier instead of showing 12 near-identical iPhone tariffs.
 type Card = { id: string; label: string; price: string; desc: string; badge?: string };
 
@@ -20,36 +22,42 @@ const featuredIds = [
   "pixel-9a-128-obs-three-100",          // £19 Pixel 9a Three
 ];
 
-const dealCards: Card[] = featuredIds
-  .map(id => phoneDeals.find(d => d.id === id))
-  .filter((d): d is NonNullable<typeof d> => Boolean(d))
-  .map(d => ({
-    id: d.id.toUpperCase(),
-    label: `${d.model} · ${d.storageGb} GB`,
-    price: `£${d.monthly.toFixed(0)} / mo`,
-    desc: `${d.network} · ${d.dataGb === "unlimited" ? "Unlimited" : d.dataGb + "GB"} 5G · £${d.upfront} upfront`,
-    badge: d.tags?.includes("back-to-school") ? "BACK-TO-SCHOOL" : d.tags?.includes("free-gift") ? "FREE GIFT" : undefined,
+function buildCards({ phoneDeals, simOnlyPlans, refurbPhones }: Catalogue) {
+  const dealCards: Card[] = featuredIds
+    .map(id => phoneDeals.find(d => d.id === id))
+    .filter((d): d is NonNullable<typeof d> => Boolean(d))
+    .map(d => ({
+      id: d.id.toUpperCase(),
+      label: `${d.model} · ${d.storageGb} GB`,
+      price: `£${d.monthly.toFixed(0)} / mo`,
+      desc: `${d.network} · ${d.dataGb === "unlimited" ? "Unlimited" : d.dataGb + "GB"} 5G · £${d.upfront} upfront`,
+      badge: d.tags?.includes("back-to-school") ? "BACK-TO-SCHOOL" : d.tags?.includes("free-gift") ? "FREE GIFT" : undefined,
+    }));
+
+  const simCards: Card[] = simOnlyPlans.map(p => ({
+    id: p.id.toUpperCase(),
+    label: `${p.network} · ${p.contractMonths === 1 ? "Rolling" : `${p.contractMonths}m`} SIM`,
+    price: `£${p.monthly.toFixed(p.monthly % 1 ? 2 : 0)} / mo`,
+    desc: `${p.dataGb === "unlimited" ? "Unlimited" : p.dataGb + "GB"}${p.fiveG ? " 5G" : ""} · Unlimited mins & texts${p.cashback ? ` · £${p.cashback} cashback` : ""}`,
+    badge: "SIM ONLY",
   }));
 
-const simCards: Card[] = simOnlyPlans.map(p => ({
-  id: p.id.toUpperCase(),
-  label: `${p.network} · ${p.contractMonths === 1 ? "Rolling" : `${p.contractMonths}m`} SIM`,
-  price: `£${p.monthly.toFixed(p.monthly % 1 ? 2 : 0)} / mo`,
-  desc: `${p.dataGb === "unlimited" ? "Unlimited" : p.dataGb + "GB"}${p.fiveG ? " 5G" : ""} · Unlimited mins & texts${p.cashback ? ` · £${p.cashback} cashback` : ""}`,
-  badge: "SIM ONLY",
-}));
+  const refurbCards: Card[] = refurbPhones.slice(0, 4).map(p => ({
+    id: p.id.toUpperCase(),
+    label: `${p.brand} ${p.model} · ${p.storageGb} GB`,
+    price: `£${p.simFreePrice}`,
+    desc: `${p.colour} · ${p.grade} · SIM-free`,
+    badge: "REFURBISHED",
+  }));
 
-const refurbCards: Card[] = refurbPhones.slice(0, 4).map(p => ({
-  id: p.id.toUpperCase(),
-  label: `${p.brand} ${p.model} · ${p.storageGb} GB`,
-  price: `£${p.simFreePrice}`,
-  desc: `${p.colour} · ${p.grade} · SIM-free`,
-  badge: "REFURBISHED",
-}));
+  return { dealCards, shopProducts: [...dealCards, ...simCards, ...refurbCards] };
+}
 
-const shopProducts: Card[] = [...dealCards, ...simCards, ...refurbCards];
-
-export default function WidgetPage() {
+export default async function WidgetPage() {
+  const { dealCards, shopProducts } = buildCards(await getCatalogue());
+  const entry = dealCards.length
+    ? Math.min(...dealCards.map(c => parseInt(c.price.replace(/[^0-9]/g, ""), 10)))
+    : null;
   return (
     <>
       <TopBar />
@@ -83,8 +91,8 @@ export default function WidgetPage() {
                 </div>
               </div>
               <div className="fake-grid-meta">
-                <span>{shopProducts.length} live deals · pulled from plans.ts</span>
-                <span className="mono">£{Math.min(...dealCards.map(c => parseInt(c.price.replace(/[^0-9]/g, ""), 10))).toString()} / mo entry-level</span>
+                <span>{shopProducts.length} live deals · pulled from the live catalogue</span>
+                {entry !== null && <span className="mono">£{entry} / mo entry-level</span>}
               </div>
               <div className="fake-grid">
                 {shopProducts.map(p => (
