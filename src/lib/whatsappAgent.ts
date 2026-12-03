@@ -9,8 +9,8 @@ import {
 } from "./store";
 import { generateBotReply, type ChatTurn } from "./bot";
 import { hoursStatus } from "./hours";
-import { alertHandoff } from "./notify";
-import { phoneDeals } from "./plans";
+import { alertHandoff, sendChatFollowUp } from "./notify";
+import { DEVICE_CATALOGUE } from "./deviceDetails";
 
 /**
  * The WhatsApp agent for UK customers. Every inbound WhatsApp message (Meta, Twilio or the
@@ -74,6 +74,9 @@ const TRACK_INTENT = /\b(where('?s| is) my (order|phone|sim|parcel|delivery)|tra
 const VULNERABLE =
   /\b(bereave\w*|passed away|funeral|can'?t afford|cannot afford|struggling to pay|in debt|debt collector|lost my job|redundan\w*|disabilit\w*|disabled|carer|mental health|domestic abuse|suicid\w*|self[- ]harm|hospital)\b/i;
 
+const EMAIL_IN = /[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}/i;
+export const EMAIL_OFFER = "Want these deals by email? Just reply with your email address.";
+
 const MEDIA_LABEL: Record<InboundKind, string> = {
   text: "",
   image: "[Photo]",
@@ -100,7 +103,9 @@ Reply *MENU* any time to see this again.`;
 
 function welcomeText(name: string, uk: boolean): string {
   const first = name && !name.startsWith("+") ? ` ${name.split(" ")[0]}` : "";
-  return `Hi${first}, welcome to *ProxyTech* on WhatsApp. I'm the AI assistant: I can quote UK phone and SIM deals, track an order or get you an advisor.
+  return `Hi${first}, thanks for reaching out to *ProxyTech customer support* 👋
+
+We've got your message and we're here to help. I'm the AI assistant: I can quote phones and SIM plans, track an order, or put you through to one of our advisors.
 
 ${MENU_TEXT}
 
@@ -120,19 +125,18 @@ Switching from BT, Sky or Virgin? Claim up to *£300* towards your old contract 
 
 /** Popular phone deals straight from the catalogue, for when Claude isn't available. */
 function phonesText(): string {
-  const picks = ["iPhone 17", "Galaxy S26", "Pixel 10", "Galaxy A17"]
-    .map(m =>
-      phoneDeals
-        .filter(d => d.model.toLowerCase().startsWith(m.toLowerCase()))
-        .sort((a, b) => a.monthly - b.monthly)[0]
-    )
+  const picks = ["iphone-18-pro", "iphone-17", "iphone-16", "samsung-galaxy-s26-ultra", "samsung-galaxy-s25", "samsung-galaxy-z-flip7"]
+    .map(slug => DEVICE_CATALOGUE[slug])
     .filter(Boolean);
-  const lines = picks.map(
-    d => `• *${d.model} ${d.storageGb}GB* on ${d.network}: £${d.monthly.toFixed(2)}/mo, £${d.upfront} upfront, ${
-      d.dataGb === "unlimited" ? "unlimited" : `${d.dataGb}GB`
-    } 5G, ${d.contractMonths} months`
-  );
-  return `Popular *pay-monthly phones* right now:\n\n${lines.join("\n")}\n\nPrices can rise each April (shown at checkout). Tell me a model for more options, or order at ${appUrl()}/checkout.`;
+  const lines = picks.map(d => {
+    const cheapest = [...d.airtimePlans].sort((a, b) => a.monthly - b.monthly)[0];
+    return `• *${d.model}* from £${cheapest.monthly.toFixed(2)}/mo, £${cheapest.upfront} upfront (${d.colors.length} colours)`;
+  });
+  return `Popular *pay-monthly phones* right now. Every phone comes with a SIM plan with *unlimited UK calls & texts*: 50GB, 100GB or unlimited data.
+
+${lines.join("\n")}
+
+We also have the iPhone 18 Pro Max, iPhone Fold, iPhone Air, the full iPhone 16 and 17 range, Galaxy S24, S25 and S26, and Galaxy Z Fold and Flip. Tell me a model, or see them all at ${appUrl()}/phones`;
 }
 
 /** Menu numbers become a plain question for the bot, so prices still come from the catalogue. */
@@ -187,7 +191,10 @@ function addTag(tags: string[] | undefined, tag: string) {
 }
 
 /** Writes tags and the opt-out flag onto the thread after the exchange has been recorded. */
-async function patchThread(sessionId: string, patch: { add?: string[]; remove?: string[]; timeline?: string }) {
+async function patchThread(
+  sessionId: string,
+  patch: { add?: string[]; remove?: string[]; timeline?: string; email?: string }
+) {
   const db = await readDb({ lists: ["conversations"], ids: { conversations: [sessionId] } });
   const conv = db.conversations.find(c => c.id === sessionId);
   if (!conv) return;
@@ -195,6 +202,7 @@ async function patchThread(sessionId: string, patch: { add?: string[]; remove?: 
   for (const t of patch.add ?? []) tags = addTag(tags, t);
   tags = tags.filter(t => !(patch.remove ?? []).includes(t));
   conv.tags = tags;
+  if (patch.email) conv.email = patch.email;
   if (patch.timeline) {
     conv.timeline = [{ time: new Date().toTimeString().slice(0, 5), who: "Bot", what: patch.timeline }, ...(conv.timeline ?? [])];
   }
@@ -277,7 +285,27 @@ export async function handleWhatsAppInbound(msg: WhatsAppInbound): Promise<Whats
     return { conversationId: conv.id, reply: null, escalated: false, action: "queued_for_human" };
   }
 
-  // 3. Photos, voice notes, stickers…: the bot only reads text.
+  // 3. Customer shares an email address: send them the deals from this chat.
+  const emailMatch = kind === "text" ? text.match(EMAIL_IN) : null;
+  if (emailMatch) {
+    const email = emailMatch[0].replace(/[.,!?]+$/, "").toLowerCase();
+    const res = await record(
+      `Done, I've emailed a summary of this chat${
+        thread?.messages?.some(m => m.priceCard) ? " and the deals we talked about" : ""
+      } to *${email}*. It should arrive in a minute (check your junk folder just in case). Anything else I can help with?`,
+      "EMAIL",
+      "chat_followup_email"
+    );
+    await patchThread(sessionId, { email, add: ["Email shared"], timeline: `Chat summary emailed to ${email}` });
+    after(async () => {
+      const fresh = await readDb({ lists: ["conversations"], ids: { conversations: [sessionId] } });
+      const conv = fresh.conversations.find(c => c.id === sessionId);
+      if (conv) await sendChatFollowUp(fresh.settings, conv, email);
+    });
+    return res;
+  }
+
+  // 4. Photos, voice notes, stickers…: the bot only reads text.
   if (kind !== "text") {
     return record(
       `Thanks for the ${MEDIA_LABEL[kind].replace(/[[\]]/g, "").toLowerCase()}. I can only read text messages, so please type your question, or reply *5* and an advisor will take a look.`,
@@ -286,13 +314,13 @@ export async function handleWhatsAppInbound(msg: WhatsAppInbound): Promise<Whats
     );
   }
 
-  // 4. First contact that's just "hi": welcome, privacy notice and menu.
+  // 5. First contact that's just "hi": welcome, privacy notice and menu.
   if (!thread && (GREETING.test(text) || text.length <= 2)) {
     return record(welcomeText(name, uk), "WELCOME", "welcome");
   }
   if (MENU.test(text)) return record(MENU_TEXT, "MENU", "menu");
 
-  // 5. Talk to an advisor.
+  // 6. Talk to an advisor.
   if (text === "5") {
     return record(advisorHandoff(db, "No problem, I've passed you to our team."), "ESCALATED · HUMAN", "handoff", {
       escalated: true,
@@ -300,7 +328,7 @@ export async function handleWhatsAppInbound(msg: WhatsAppInbound): Promise<Whats
     });
   }
 
-  // 6. Order tracking (menu 4, "where is my order", or an order number).
+  // 7. Order tracking (menu 4, "where is my order", or an order number).
   if (text === "4" && !db.orders.some(o => last10(o.phone) === last10(phone))) {
     return record(
       "Please send your order number. It's in your confirmation email and starts with *3UK-* (for example 3UK-712853).",
@@ -311,7 +339,7 @@ export async function handleWhatsAppInbound(msg: WhatsAppInbound): Promise<Whats
   const tracking = trackOrder(db, phone, text);
   if (tracking) return record(tracking, "ORDERS", "order_status");
 
-  // 7. Possible vulnerable customer: a person takes over, with priority.
+  // 8. Possible vulnerable customer: a person takes over, with priority.
   if (VULNERABLE.test(text)) {
     const res = await record(
       advisorHandoff(db, "Thank you for telling us, and I'm sorry you're dealing with this. I've asked one of our team to look after you personally."),
@@ -323,13 +351,13 @@ export async function handleWhatsAppInbound(msg: WhatsAppInbound): Promise<Whats
     return res;
   }
 
-  // 8. Menu 1 and 3 without Claude: answer from the catalogue rather than guessing.
+  // 9. Menu 1 and 3 without Claude: answer from the catalogue rather than guessing.
   if (!process.env.ANTHROPIC_API_KEY?.trim()) {
     if (text === "1") return record(phonesText(), "CATALOGUE", "bot_reply");
     if (text === "3") return record(BROADBAND_TEXT(), "CATALOGUE", "bot_reply");
   }
 
-  // 9. Everything else: the shared bot brain (escalation rules → Claude → catalogue).
+  // 10. Everything else: the shared bot brain (escalation rules → Claude → catalogue).
   const question = MENU_PROMPTS[text] ?? text;
   const history: ChatTurn[] = (thread?.messages ?? [])
     .slice(-20)
@@ -339,7 +367,15 @@ export async function handleWhatsAppInbound(msg: WhatsAppInbound): Promise<Whats
     turns: [...history, { role: "user", content: question }],
     channel: "whatsapp",
   });
-  const body = !thread ? `${reply.text}\n\n_Reply *MENU* for options or *STOP* to opt out of marketing._` : reply.text;
+  const offered = thread?.email || thread?.messages?.some(m => m.text.includes(EMAIL_OFFER));
+  let body = reply.text;
+  // First contact with a real question: thank them for reaching out before the answer.
+  if (!thread) {
+    const first = name && !name.startsWith("+") ? ` ${name.split(" ")[0]}` : "";
+    body = `Hi${first}, thanks for reaching out to *ProxyTech customer support* 👋\n\n${body}`;
+  }
+  if (reply.priceCard && !reply.escalated && !offered) body += `\n\n${EMAIL_OFFER}`;
+  if (!thread) body += "\n\n_Reply *MENU* for options or *STOP* to opt out of marketing._";
   return record(body, reply.label, reply.escalated ? "bot_escalated" : "bot_reply", {
     escalated: reply.escalated,
     escalationReason: reply.escalationReason,

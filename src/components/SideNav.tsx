@@ -137,6 +137,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/leads", label: "Leads", type: "leads", count: "leads" },
       { href: "/admin/orders", label: "Orders", type: "orders", count: "orders" },
+      { href: "/admin/customer-emails", label: "Customer emails", type: "email" },
     ],
   },
   {

@@ -29,6 +29,7 @@ const CHIPS: { label: string; text?: string; kind?: string }[] = [
   { label: "Where is my order?" },
   { label: "3UK-712853" },
   { label: "How do I keep my number?" },
+  { label: "✉ Share email", text: "my email is customer@example.com" },
   { label: "I lost my job and can't afford my bill" },
   { label: "STOP" },
   { label: "START" },
@@ -49,6 +50,7 @@ const ACTION_LABEL: Record<string, string> = {
   vulnerable_handoff: "Possible vulnerable customer: priority handoff",
   bot_reply: "Answered from the catalogue / Claude",
   bot_escalated: "Escalation rule: handed to an advisor",
+  chat_followup_email: "Emailed the chat summary and deals",
 };
 
 const last10 = (p: string) => p.replace(/[^0-9]/g, "").slice(-10);

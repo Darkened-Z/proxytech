@@ -8,6 +8,8 @@ export type Conversation = {
   id: string;
   name: string;
   phone: string;
+  /** Shared by the customer in chat; used for the chat follow-up email. */
+  email?: string;
   city: string;
   channel: ChannelBadge;
   status: ConvStatus;

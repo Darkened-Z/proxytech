@@ -24,6 +24,9 @@ import {
   type PhoneDeal,
   type SimOnlyPlan,
 } from "./plans";
+import { findPhone } from "./productSearch";
+import { appUrl as appBase } from "./email";
+import { simOnlySummary } from "./simPlans";
 
 export type LeadRecord = {
   id: string;
@@ -108,6 +111,8 @@ export type AppSettings = {
   >;
   whatsapp: {
     provider: "meta" | "twilio";
+    /** Public WhatsApp Business number shown on the shop (wa.me links), e.g. "+44 7700 900123". */
+    displayNumber?: string;
     phoneNumberId: string;
     accessToken: string;
     verifyToken: string;
@@ -183,6 +188,29 @@ export type ContactRecord = {
   updatedAt: string;
 };
 
+export type OutboxKind =
+  | "order_confirmation"
+  | "order_dispatched"
+  | "order_delivered"
+  | "chat_followup"
+  | "staff_alert";
+
+/** Every email the app sends (or would send, before Resend is connected), for the admin "Customer emails" view. */
+export type OutboxEmail = {
+  id: string;
+  createdAt: string;
+  kind: OutboxKind;
+  audience: "customer" | "staff";
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** sent = delivered to Resend; demo = Resend not connected, stored only; failed = Resend rejected it */
+  status: "sent" | "demo" | "failed";
+  error?: string;
+  ref?: string;
+};
+
 export type CampaignStatus = "sending" | "paused" | "sent";
 
 export type CampaignRecord = {
@@ -218,6 +246,7 @@ export type DatabaseSchema = {
   customDevices: CustomDeviceItem[];
   contacts: ContactRecord[];
   campaigns: CampaignRecord[];
+  outbox: OutboxEmail[];
   lastCatalogueSync: string;
 };
 
@@ -232,6 +261,7 @@ const LIST_KEYS = [
   "customDevices",
   "contacts",
   "campaigns",
+  "outbox",
 ] as const;
 const STATE_KEYS = ["botConfig", "settings", "lastCatalogueSync"] as const;
 
@@ -249,7 +279,7 @@ type Snapshot = {
 };
 
 // Contacts can run to tens of thousands of rows, so they're only loaded when asked for by name.
-const DEFAULT_LISTS = LIST_KEYS.filter(k => k !== "contacts");
+const DEFAULT_LISTS = LIST_KEYS.filter(k => k !== "contacts" && k !== "outbox");
 
 const snapshots = new WeakMap<DatabaseSchema, Snapshot>();
 
@@ -443,6 +473,7 @@ function createDemoDb(): DatabaseSchema {
     customDevices: [],
     contacts: [],
     campaigns: [],
+    outbox: [],
     lastCatalogueSync: "Aug 24, 14:00",
   };
 }
@@ -1004,15 +1035,17 @@ export async function generateCatalogueReply(
 
   // 3. Match SIM-only queries
   if (/\b(sim only|sim-only|simo|rolling sim)\b/i.test(t)) {
-    const p: SimOnlyPlan = simOnlyPlans[3] ?? simOnlyPlans[0]; // Three 60GB rolling £10
+    const p: SimOnlyPlan = simOnlyPlans.find(x => x.dataGb === 100) ?? simOnlyPlans[0];
     return {
-      reply:
-        "Our most popular SIM-only is **Three's rolling 30-day SIM** with **60 GB 5G**, unlimited mins & texts for **£10.00 / month** (£0 upfront). Or on a 24-month plan: **£8.00 / month** for **8 GB 5G** with £25 cashback (rises to £9.90 Apr 2027, £11.80 Apr 2028).",
+      reply: `Our SIM only plans, all with **unlimited UK calls & texts** and **£0 upfront**:
+${simOnlySummary()}
+You can keep your number, and we can send a SIM or set up an eSIM. See them all: ${appBase()}/sim-only`,
       escalated: false,
       priceCard: {
-        label: `Three · Rolling 30-day SIM`,
+        label: `SIM only · ${p.dataGb}GB · ${p.contractMonths} months`,
         price: `£${p.monthly.toFixed(2)} / mo`,
-        info: `£0 upfront · 30 days\n60GB 5G · Unlimited`,
+        info: `£0 upfront · ${p.contractMonths}m
+${p.dataGb}GB 5G · Unlimited calls & texts`,
         cta: "Reserve SIM",
       },
     };
@@ -1042,7 +1075,14 @@ export async function generateCatalogueReply(
     };
   }
 
-  // 6. Match specific handset models from phoneDeals (longest model name first)
+  // 6. A phone model, however it's written ("18 pro max", "s26 ultra"): quote it, or say we don't
+  //    sell it and offer the closest models instead of quoting a different phone.
+  const phone = findPhone(t);
+  if (phone) {
+    return { reply: phone.reply, escalated: false, ...(phone.priceCard ? { priceCard: phone.priceCard } : {}) };
+  }
+
+  // 6b. Match specific handset models from phoneDeals (longest model name first)
   const sortedDeals = [...phoneDeals].sort((a, b) => b.model.length - a.model.length);
   const preferredNet =
     /\bvodafone\b/i.test(t)
@@ -1112,7 +1152,7 @@ export async function generateCatalogueReply(
   if (/\b(hello|hi|hey|morning|afternoon|evening)\b/i.test(t)) {
     return {
       reply:
-        "Hi! I'm ProxyTech. Are you looking for a **pay-monthly phone** (iPhone 17, Galaxy S26, Pixel 10), a **SIM-only plan** from **£6 / month**, or help **porting your number**?",
+        "Hi! I'm ProxyTech. Are you looking for a **pay-monthly phone** (iPhone 16, 17 or 18, Galaxy S24, S25 or S26, Z Fold or Flip), a **SIM-only plan** from **£10 / month** (50GB, unlimited calls & texts), or help **porting your number**?",
       escalated: false,
     };
   }

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThreeLogo } from "@/components/ThreeLogo";
 import { ChatWidget } from "@/components/ChatWidget";
+import { WhatsAppFloat } from "@/components/WhatsAppButton";
+import { SIM_ONLY_OFFERS } from "@/lib/simPlans";
 
 type SimPlan = {
   id: string;
@@ -18,99 +20,17 @@ type SimPlan = {
   ofcomRise: string;
 };
 
-const SIM_PLANS: SimPlan[] = [
-  {
-    id: "sim-unl-24m",
-    data: "Truly Unlimited 5G Data",
-    monthly: 23.0,
-    termMonths: 24,
-    badge: "MOST POPULAR",
-    popular: true,
-    savings: "Save £144 over contract",
-    features: [
-      "No speed caps, no throttling, truly unlimited",
-      "Unlimited UK calls & texts",
-      "12GB European Roaming across 49 destinations",
-      "Three+ Rewards: £1 weekly Caffè Nero coffee & cinema tickets",
-      "Instant eSIM ready in 5 minutes or free next-day DPD SIM",
-      "Personal Hotspot / Unlimited Tethering",
-    ],
-    ofcomRise: "Increases to £25.30 from 1 Apr 27, £27.60 from 1 Apr 28.",
-  },
-  {
-    id: "sim-300gb-24m",
-    data: "300GB 5G Data",
-    monthly: 16.0,
-    termMonths: 24,
-    badge: "MEGA VALUE",
-    features: [
-      "300GB ultra-fast 5G data",
-      "Unlimited UK calls & texts",
-      "Three+ VIP rewards benefits",
-      "Personal Hotspot included",
-      "Free next working day delivery",
-    ],
-    ofcomRise: "Increases to £17.80 from 1 Apr 27, £19.60 from 1 Apr 28.",
-  },
-  {
-    id: "sim-60gb-rolling",
-    data: "60GB 5G Data (No Contract)",
-    monthly: 10.0,
-    termMonths: 1,
-    badge: "30-DAY ROLLING",
-    popular: true,
-    features: [
-      "1-month rolling contract — cancel anytime",
-      "Change or pause your plan each month",
-      "Unlimited UK calls & texts",
-      "Three+ Rewards app treats",
-      "Instant eSIM activation",
-    ],
-    ofcomRise: "Price guaranteed for first 12 months.",
-  },
-  {
-    id: "sim-120gb-24m",
-    data: "120GB 5G Data",
-    monthly: 12.0,
-    termMonths: 24,
-    features: [
-      "120GB 5G UK data allowance",
-      "Unlimited UK calls & texts",
-      "Three+ Rewards access",
-      "Free SIM delivery",
-    ],
-    ofcomRise: "Increases to £13.40 from 1 Apr 27, £14.80 from 1 Apr 28.",
-  },
-  {
-    id: "sim-unl-12m",
-    data: "Unlimited 5G Data (12 Months)",
-    monthly: 26.0,
-    termMonths: 12,
-    badge: "FLEXIBLE TERM",
-    features: [
-      "Truly Unlimited 5G Data",
-      "12-month shorter commitment",
-      "Unlimited UK calls & texts",
-      "12GB EU Roaming included",
-      "Three+ Rewards app discounts",
-    ],
-    ofcomRise: "Standard April annual CPI price rise applies.",
-  },
-  {
-    id: "sim-30gb-24m",
-    data: "30GB 5G Data",
-    monthly: 8.0,
-    termMonths: 24,
-    badge: "BUDGET SAVER",
-    features: [
-      "30GB 5G data for everyday browsing & maps",
-      "Unlimited UK minutes & SMS",
-      "Three+ app rewards",
-      "Zero upfront fee",
-    ],
-    ofcomRise: "Standard April annual CPI price rise applies.",
-  },
-];
+// Plans come from src/lib/simPlans.ts, shared with phone pages, the AI chat and WhatsApp.
+const SIM_PLANS: SimPlan[] = SIM_ONLY_OFFERS.map(p => ({
+  id: p.id,
+  data: p.data,
+  monthly: p.monthly,
+  termMonths: p.termMonths,
+  badge: p.badge,
+  popular: p.popular,
+  features: p.features,
+  ofcomRise: p.priceNote,
+}));
 
 export default function SimOnlyPage() {
   const router = useRouter();
@@ -204,7 +124,7 @@ export default function SimOnlyPage() {
             <Link href="/" className="three-nav-btn" style={{ textDecoration: "none" }}>
               ← Storefront
             </Link>
-            <Link href="/devices/iphone-18-pro" className="three-nav-btn" style={{ textDecoration: "none" }}>
+            <Link href="/phones" className="three-nav-btn" style={{ textDecoration: "none" }}>
               Phones
             </Link>
             <Link href="/broadband" className="three-nav-btn" style={{ textDecoration: "none" }}>
@@ -219,7 +139,7 @@ export default function SimOnlyPage() {
               type="button"
               className="three-cta-pill three-cta-pill--coral"
               style={{ padding: "8px 18px", fontSize: 13 }}
-              onClick={() => askAi("Compare the £23 Unlimited SIM vs £10 60GB rolling SIM")}
+              onClick={() => askAi("Compare the £10 50GB, £15 100GB and £23 Unlimited SIM plans")}
             >
               Ask AI about SIM Deals →
             </button>
@@ -250,7 +170,7 @@ export default function SimOnlyPage() {
               Three SIM Only Deals
             </h1>
             <p style={{ fontSize: 18, color: "#444", lineHeight: 1.5, margin: "0 0 24px" }}>
-              Keep your existing phone and get big 5G data on the UK&apos;s fastest 5G network. Choose from 24-month value plans or flexible 30-day rolling contracts you can cancel anytime.
+              Keep your existing phone and get big 5G data on the UK&apos;s fastest 5G network. Every plan has unlimited UK calls &amp; texts and £0 upfront: 50GB for £10, 100GB for £15 or unlimited data for £23 a month.
             </p>
 
             {/* SIM Format Selector */}
@@ -322,11 +242,11 @@ export default function SimOnlyPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 30, flexWrap: "wrap", gap: 16 }}>
           <div style={{ display: "flex", gap: 8 }}>
             {[
-              { id: "all", label: "All Plans (6)" },
+              { id: "all", label: `All Plans (${SIM_PLANS.length})` },
               { id: "24", label: "24-Month Contracts (Best Value)" },
               { id: "12", label: "12-Month Contracts" },
               { id: "1", label: "30-Day Rolling (Cancel Anytime)" },
-            ].map(f => (
+            ].filter(f => f.id === "all" || SIM_PLANS.some(p => String(p.termMonths) === f.id)).map(f => (
               <button
                 key={f.id}
                 type="button"
@@ -587,6 +507,8 @@ export default function SimOnlyPage() {
       </main>
 
       <ChatWidget />
+
+      <WhatsAppFloat />
     </div>
   );
 }

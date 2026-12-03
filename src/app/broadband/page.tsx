@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThreeLogo } from "@/components/ThreeLogo";
 import { ChatWidget } from "@/components/ChatWidget";
+import { WhatsAppFloat } from "@/components/WhatsAppButton";
 
 export default function BroadbandPage() {
   const router = useRouter();
@@ -96,7 +97,7 @@ export default function BroadbandPage() {
             <Link href="/" className="three-nav-btn" style={{ textDecoration: "none" }}>
               ← Storefront
             </Link>
-            <Link href="/devices/iphone-18-pro" className="three-nav-btn" style={{ textDecoration: "none" }}>
+            <Link href="/phones" className="three-nav-btn" style={{ textDecoration: "none" }}>
               Phones
             </Link>
             <Link href="/sim-only" className="three-nav-btn" style={{ textDecoration: "none" }}>
@@ -580,6 +581,8 @@ export default function BroadbandPage() {
       </main>
 
       <ChatWidget />
+
+      <WhatsAppFloat />
     </div>
   );
 }

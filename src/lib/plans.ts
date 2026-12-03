@@ -1,3 +1,4 @@
+import { SIM_ONLY_OFFERS } from "./simPlans";
 // Plan catalogue sourced from fonehouse.co.uk (snapshot: 2026-08-24).
 // Prices are GBP. Monthly prices annotated with a rise schedule where Fonehouse
 // disclosed one (typical: April 2027 and April 2028 increments).
@@ -319,13 +320,18 @@ export const phoneModels: PhoneModel[] = [
 //  SIM only
 // ---------------------------------------------------------------------------
 
-export const simOnlyPlans: SimOnlyPlan[] = [
-  { id: "three-8gb-24m",     network: "Three", monthly: 8.00,  contractMonths: 24, dataGb: 8,           fiveG: true, minutes: "unlimited", texts: "unlimited", upfront: 0, cashback: 25, priceRises: rises(9.90, 11.80) },
-  { id: "three-60gb-24m",    network: "Three", monthly: 11.00, contractMonths: 24, dataGb: 60,          fiveG: true, minutes: "unlimited", texts: "unlimited", upfront: 0, cashback: 60, priceRises: rises(13.50, 16.00) },
-  { id: "three-15gb-12m",    network: "Three", monthly: 6.95,  contractMonths: 12, dataGb: 15,          fiveG: true, minutes: "unlimited", texts: "unlimited", upfront: 0 },
-  { id: "three-60gb-rolling", network: "Three", monthly: 10.00, contractMonths: 1,  dataGb: 60,          fiveG: true, minutes: "unlimited", texts: "unlimited", upfront: 0 },
-  { id: "three-6gb-rolling", network: "Three", monthly: 6.00,  contractMonths: 1,  dataGb: 6,           fiveG: true, minutes: "unlimited", texts: "unlimited", upfront: 0 },
-];
+// Same plans as the SIM Only page (src/lib/simPlans.ts).
+export const simOnlyPlans: SimOnlyPlan[] = SIM_ONLY_OFFERS.map(p => ({
+  id: p.id,
+  network: "Three" as Network,
+  monthly: p.monthly,
+  contractMonths: p.termMonths,
+  dataGb: p.dataGb,
+  fiveG: true,
+  minutes: "unlimited" as const,
+  texts: "unlimited" as const,
+  upfront: 0,
+}));
 
 // ---------------------------------------------------------------------------
 //  SIM-free (outright)

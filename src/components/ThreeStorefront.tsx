@@ -4,7 +4,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ThreeLogo } from "./ThreeLogo";
 import { ChatWidget } from "./ChatWidget";
-import { phoneDeals, simOnlyPlans, refurbPhones } from "@/lib/plans";
+import { WhatsAppFloat } from "./WhatsAppButton";
+import { simOnlyPlans, refurbPhones } from "@/lib/plans";
+import { PhoneArt } from "./PhoneArt";
+import { DEVICE_CATALOGUE, type DeviceDetail } from "@/lib/deviceDetails";
+import { LINEUP, SERIES_ORDER } from "@/lib/lineup";
+
+// The Apple & Samsung range, newest series first (same list as /phones).
+const LINEUP_PHONES: DeviceDetail[] = SERIES_ORDER.flatMap(series =>
+  LINEUP.filter(r => r.series === series).map(r => DEVICE_CATALOGUE[r.slug]),
+);
+const fromMonthly = (d: DeviceDetail) => Math.min(...d.airtimePlans.map(p => p.monthly));
 
 type BasketItem = {
   id: string;
@@ -19,10 +29,10 @@ const POPULAR_SHOWCASE = [
     slug: "iphone-17",
     title: "iPhone 17",
     subtitle: "Save with our Unlimited Lite airtime plan. More delightful. More durable.",
-    monthly: "£42",
-    upfront: "£25 upfront",
-    data: "100GB 5G · Unlimited mins & texts",
-    rise: "Increasing to £44.30 from 1 Apr 27, £46.60 from 1 Apr 28. [1]",
+    monthly: "£28",
+    upfront: "£19 upfront",
+    data: "50GB 5G · Unlimited calls & texts",
+    rise: "Monthly price may rise each April (shown at checkout). [1]",
     img: "https://www.three.co.uk/content/dam/live-asset/web/Pages/Home/620x620-centre-iphone-17-lavender.png",
     tag: "POPULAR",
   },
@@ -31,10 +41,10 @@ const POPULAR_SHOWCASE = [
     slug: "samsung-galaxy-s26",
     title: "Samsung Galaxy S26",
     subtitle: "Save up to £726 when you trade in an eligible phone.",
-    monthly: "£38",
-    upfront: "£29 upfront",
-    data: "Unlimited 5G · Unlimited mins & texts",
-    rise: "Increasing to £40.30 from 1 Apr 27, £42.60 from 1 Apr 28. [1]",
+    monthly: "£30",
+    upfront: "£19 upfront",
+    data: "50GB 5G · Unlimited calls & texts",
+    rise: "Monthly price may rise each April (shown at checkout). [1]",
     img: "https://www.three.co.uk/content/dam/live-asset/web/Pages/Home/620x620-samsung-galaxy-s26-cobaltviolet.png",
     tag: "TRADE-IN OFFER",
   },
@@ -174,13 +184,13 @@ function QuickCategoryIcon({ iconKey }: { iconKey: string }) {
 }
 
 const QUICK_CATEGORIES: { label: string; iconKey: string; href?: string; query?: string }[] = [
-  { label: "Pay Monthly phones", iconKey: "phone", href: "/devices/iphone-18-pro" },
+  { label: "Pay Monthly phones", iconKey: "phone", href: "/phones" },
   { label: "SIM Only Deals", iconKey: "sim", href: "/sim-only" },
   { label: "Home Broadband (£18)", iconKey: "broadband", href: "/broadband" },
   { label: "iPhone 18 Pro", iconKey: "apple", href: "/devices/iphone-18-pro" },
   { label: "Samsung Galaxy S26", iconKey: "samsung", href: "/devices/samsung-galaxy-s26" },
   { label: "Google Pixel 11", iconKey: "pixel", href: "/devices/google-pixel-11" },
-  { label: "Foldables & Flips", iconKey: "fold", href: "/devices/honor-magic-v6" },
+  { label: "Foldables & Flips", iconKey: "fold", href: "/phones?series=fold" },
   { label: "Student Discounts", iconKey: "student", query: "Do you have student discounts on Three?" },
   { label: "Basket & Checkout", iconKey: "cart", href: "/checkout" },
   { label: "Business plans", iconKey: "business", query: "Tell me about business multi-SIM discounts" },
@@ -377,7 +387,7 @@ export function ThreeStorefront() {
             >
               Shop <span>▾</span>
             </button>
-            <Link href="/devices/iphone-18-pro" className="three-nav-btn" style={{ textDecoration: "none" }}>
+            <Link href="/phones" className="three-nav-btn" style={{ textDecoration: "none" }}>
               Phones
             </Link>
             <Link href="/sim-only" className="three-nav-btn" style={{ textDecoration: "none" }}>
@@ -453,10 +463,16 @@ export function ThreeStorefront() {
               <div>
                 <h4>Mobile phones</h4>
                 <ul>
-                  <li><Link href="/devices/iphone-18-pro" onClick={() => setOpenMenu(null)}>iPhone 18 Pro Flagship</Link></li>
-                  <li><Link href="/devices/iphone-17" onClick={() => setOpenMenu(null)}>iPhone 17 Series</Link></li>
-                  <li><Link href="/devices/samsung-galaxy-s26-ultra" onClick={() => setOpenMenu(null)}>Samsung Galaxy S26 Ultra</Link></li>
-                  <li><Link href="/devices/samsung-galaxy-s26" onClick={() => setOpenMenu(null)}>Samsung Galaxy S26</Link></li>
+                  <li><Link href="/phones" onClick={() => setOpenMenu(null)}>All phones</Link></li>
+                  <li><Link href="/devices/iphone-18-pro" onClick={() => setOpenMenu(null)}>iPhone 18 Pro</Link></li>
+                  <li><Link href="/devices/iphone-18-pro-max" onClick={() => setOpenMenu(null)}>iPhone 18 Pro Max</Link></li>
+                  <li><Link href="/devices/iphone-fold" onClick={() => setOpenMenu(null)}>iPhone Fold</Link></li>
+                  <li><Link href="/phones?series=iphone-17" onClick={() => setOpenMenu(null)}>iPhone 17, Air, 17 Pro &amp; Pro Max</Link></li>
+                  <li><Link href="/phones?series=iphone-16" onClick={() => setOpenMenu(null)}>iPhone 16, Plus, Pro &amp; Pro Max</Link></li>
+                  <li><Link href="/phones?series=galaxy-s26" onClick={() => setOpenMenu(null)}>Samsung Galaxy S26 series</Link></li>
+                  <li><Link href="/phones?series=galaxy-s25" onClick={() => setOpenMenu(null)}>Samsung Galaxy S25 series</Link></li>
+                  <li><Link href="/phones?series=galaxy-s24" onClick={() => setOpenMenu(null)}>Samsung Galaxy S24 series</Link></li>
+                  <li><Link href="/phones?series=fold" onClick={() => setOpenMenu(null)}>Galaxy Z Fold &amp; Flip</Link></li>
                   <li><Link href="/devices/google-pixel-11" onClick={() => setOpenMenu(null)}>Google Pixel 11</Link></li>
                   <li><Link href="/devices/honor-magic-v6" onClick={() => setOpenMenu(null)}>HONOR Magic V6 Foldable</Link></li>
                   <li><Link href="/devices/motorola-razr-70-ultra" onClick={() => setOpenMenu(null)}>Motorola Razr 70 Flip</Link></li>
@@ -465,7 +481,7 @@ export function ThreeStorefront() {
               <div>
                 <h4>SIM Only</h4>
                 <ul>
-                  <li><Link href="/sim-only" onClick={() => setOpenMenu(null)}>All SIM Only Deals (from £8/mo)</Link></li>
+                  <li><Link href="/sim-only" onClick={() => setOpenMenu(null)}>All SIM Only Deals (from £10/mo)</Link></li>
                   <li><Link href="/sim-only" onClick={() => setOpenMenu(null)}>Truly Unlimited 5G SIM (£23/mo)</Link></li>
                   <li><Link href="/sim-only" onClick={() => setOpenMenu(null)}>30-Day Rolling SIMs (No contract)</Link></li>
                   <li><Link href="/sim-only" onClick={() => setOpenMenu(null)}>Instant eSIM Activation</Link></li>
@@ -671,7 +687,7 @@ export function ThreeStorefront() {
                     <button
                       type="button"
                       className="three-link-btn"
-                      onClick={() => askAi("Tell me about the £23 Unlimited data SIM and £10 60GB rolling SIM")}
+                      onClick={() => askAi("Tell me about the £10 50GB, £15 100GB and £23 Unlimited SIM plans")}
                     >
                       Ask AI →
                     </button>
@@ -717,10 +733,10 @@ export function ThreeStorefront() {
 
               <article className="three-promo-card">
                 <div className="three-promo-card__body">
-                  <h3>Samsung Galaxy S26 FE</h3>
-                  <p>Save up to £876 when paired with selected airtime plans.</p>
+                  <h3>Samsung Galaxy S26</h3>
+                  <p>The new Galaxy S26, S26+ and S26 Ultra, in Black, White, Cobalt Violet and Sky Blue.</p>
                   <p className="three-legal-mini">
-                    Galaxy S25 FE / S26 series from £28.00/mo with £0 upfront &amp; 300GB 5G data.{" "}
+                    Galaxy S26 from £30.00/mo with £19 upfront, 50GB 5G data and unlimited calls &amp; texts.{" "}
                     <button type="button" onClick={() => setShowTerms(true)}>[1]</button>
                   </p>
                   <div className="three-card-actions">
@@ -735,10 +751,7 @@ export function ThreeStorefront() {
                 </div>
                 <div className="three-promo-card__img">
                   <Link href="/devices/samsung-galaxy-s26">
-                    <img
-                      src="https://www.three.co.uk/content/dam/live-asset/web/Pages/Home/1100x1100-samsung-galaxy-26-fe-pistachio.png"
-                      alt="Samsung Galaxy S26 FE"
-                    />
+                    <PhoneArt kind="galaxy" hex="#5b4f8f" height={200} title="Samsung Galaxy S26 in Cobalt Violet" />
                   </Link>
                 </div>
               </article>
@@ -766,7 +779,7 @@ export function ThreeStorefront() {
                   className={dealTab === "phones" ? "active" : ""}
                   onClick={() => setDealTab("phones")}
                 >
-                  Pay Monthly Phones ({phoneDeals.length})
+                  Pay Monthly Phones ({LINEUP_PHONES.length})
                 </button>
                 <button
                   type="button"
@@ -833,57 +846,51 @@ export function ThreeStorefront() {
             )}
 
             {dealTab === "phones" && (
-              <div className="three-popular-grid">
-                {phoneDeals.slice(0, 12).map(d => {
-                  const slug = d.model.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-                  return (
-                    <div key={d.id} className="three-product-card">
-                      <span className="three-product-tag">{d.network.toUpperCase()} · 5G</span>
+              <>
+                <div className="three-popular-grid">
+                  {LINEUP_PHONES.slice(0, 12).map(d => (
+                    <div key={d.slug} className="three-product-card">
+                      <span className="three-product-tag">{d.badge}</span>
+                      <Link href={`/devices/${d.slug}`} className="three-product-img-wrap">
+                        {d.art && <PhoneArt kind={d.art} hex={d.colors[0].hex} height={d.art === "galaxy-flip" ? 130 : 180} title={d.model} />}
+                      </Link>
                       <h3>
-                        <Link href={`/devices/${slug}`} style={{ textDecoration: "none", color: "inherit" }}>
-                          {d.model} · {d.storageGb}GB
+                        <Link href={`/devices/${d.slug}`} style={{ textDecoration: "none", color: "inherit" }}>
+                          {d.model}
                         </Link>
                       </h3>
                       <p className="three-product-sub">
-                        Colour: {d.colour} · {d.dataGb === "unlimited" ? "Unlimited" : `${d.dataGb}GB`} 5G data · Unlimited mins &amp; texts
+                        {d.colors.length} colours · {d.storages.map(x => x.size).join(" / ")} · SIM plan with unlimited calls &amp; texts
                       </p>
                       <div className="three-product-price-box">
                         <div>
-                          <span className="three-price-big">
-                            £{d.monthly.toFixed(d.monthly % 1 ? 2 : 0)}
-                          </span>
+                          <span className="three-price-unit">from </span>
+                          <span className="three-price-big">£{fromMonthly(d)}</span>
                           <span className="three-price-unit"> a month</span>
                         </div>
-                        <div className="three-price-meta">
-                          £{d.upfront} upfront · {d.contractMonths} months
-                        </div>
-                        {d.priceRises?.[0] && (
-                          <div className="three-legal-mini" style={{ marginTop: 4 }}>
-                            Increases to £{d.priceRises[0].monthly.toFixed(2)} Apr 27, £
-                            {(d.priceRises[1]?.monthly ?? d.priceRises[0].monthly).toFixed(2)} Apr 28. [1]
-                          </div>
-                        )}
+                        <div className="three-price-meta">£{d.defaultUpfront} upfront · 36 months · 50GB 5G</div>
                       </div>
                       <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
                         <Link
-                          href={`/devices/${slug}`}
+                          href={`/devices/${d.slug}`}
                           className="three-cta-pill three-cta-pill--black"
                           style={{ flex: 1, justifyContent: "center", textDecoration: "none" }}
                         >
                           View deal →
                         </Link>
-                        <button
-                          type="button"
-                          className="three-cta-pill three-cta-pill--outline"
-                          onClick={() => askAi(`Quote me ${d.model} ${d.storageGb}GB on ${d.network}`)}
-                        >
+                        <button type="button" className="three-cta-pill three-cta-pill--outline" onClick={() => askAi(`Quote me ${d.model}`)}>
                           Ask AI
                         </button>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+                <div style={{ textAlign: "center", marginTop: 20 }}>
+                  <Link href="/phones" className="three-cta-pill three-cta-pill--black" style={{ textDecoration: "none" }}>
+                    See all {LINEUP_PHONES.length} phones →
+                  </Link>
+                </div>
+              </>
             )}
 
             {dealTab === "sim" && (
@@ -916,7 +923,7 @@ export function ThreeStorefront() {
                       onClick={() =>
                         addToBasket({
                           id: s.id,
-                          name: `Three ${s.dataGb}GB SIM (${s.contractMonths}m)`,
+                          name: `Three ${s.dataGb === "unlimited" ? "Unlimited" : `${s.dataGb}GB`} SIM, unlimited calls & texts (${s.contractMonths}m)`,
                           price: `£${s.monthly}/mo`,
                           upfront: "£0 upfront",
                         })
@@ -1399,6 +1406,7 @@ export function ThreeStorefront() {
               <h4>Popular phones</h4>
               <ul>
                 <li><button onClick={() => askAi("Quote me iPhone 18 Pro")}>iPhone 18 Pro</button></li>
+                <li><button onClick={() => askAi("Quote me iPhone 18 Pro Max")}>iPhone 18 Pro Max</button></li>
                 <li><button onClick={() => askAi("Quote me iPhone 17 Pro Max")}>iPhone 17 Pro Max</button></li>
                 <li><button onClick={() => askAi("Quote me iPhone 17 256GB")}>iPhone 17</button></li>
                 <li><button onClick={() => askAi("Quote me Samsung Galaxy Z Flip8")}>Samsung Galaxy Z Flip8</button></li>
@@ -1456,6 +1464,7 @@ export function ThreeStorefront() {
           14. FLOATING PROXYTECH CHAT WIDGET
       ===================================================================== */}
       <ChatWidget />
+      <WhatsAppFloat />
     </div>
   );
 }

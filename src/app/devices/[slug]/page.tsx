@@ -1,10 +1,12 @@
 "use client";
 
 import { use, useState } from "react";
+import { PhoneArt } from "@/components/PhoneArt";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ThreeLogo } from "@/components/ThreeLogo";
 import { ChatWidget } from "@/components/ChatWidget";
+import { WhatsAppFloat, WhatsAppInline } from "@/components/WhatsAppButton";
 import { getDeviceBySlug, DeviceDetail } from "@/lib/deviceDetails";
 
 function BoxItemIcon({ type, name }: { type: string; name: string }) {
@@ -206,7 +208,12 @@ export default function DevicePDPPage({
   const device: DeviceDetail = getDeviceBySlug(resolvedParams.slug);
 
   // Configuration state
-  const [selectedColor, setSelectedColor] = useState(device.colors[0]);
+  // Colour picked on the phones list (/phones) arrives as ?colour=Name.
+  const searchParams = useSearchParams();
+  const [selectedColor, setSelectedColor] = useState(() => {
+    const wanted = searchParams.get("colour")?.toLowerCase();
+    return device.colors.find(c => c.name.toLowerCase() === wanted) ?? device.colors[0];
+  });
   const [selectedStorage, setSelectedStorage] = useState(
     device.storages.find(s => s.popular) || device.storages[0]
   );
@@ -241,7 +248,7 @@ export default function DevicePDPPage({
   };
 
   const handleCheckout = () => {
-    const itemName = `${device.model} ${selectedStorage.size} - ${selectedColor.name} (${contractMonths}m)`;
+    const itemName = `${device.model} ${selectedStorage.size} - ${selectedColor.name} + ${currentPlan.data} SIM plan, unlimited calls & texts (${contractMonths}m)`;
     // Save into localStorage basket for convenience
     try {
       const existing = JSON.parse(localStorage.getItem("three_basket") || "[]");
@@ -409,6 +416,19 @@ export default function DevicePDPPage({
                 marginBottom: 20,
               }}
             >
+              {device.art ? (
+                <PhoneArt
+                  kind={device.art}
+                  hex={selectedColor.hex}
+                  height={device.art === "galaxy-flip" ? 230 : 330}
+                  title={`${device.model} in ${selectedColor.name}`}
+                  style={{
+                    transition: "transform 0.3s ease",
+                    transform:
+                      activeGalleryAngle === 1 ? "rotate(-6deg) scale(0.96)" : activeGalleryAngle === 2 ? "rotate(6deg) scale(0.96)" : "none",
+                  }}
+                />
+              ) : (
               <img
                 src={selectedColor.image}
                 alt={`${device.model} in ${selectedColor.name}`}
@@ -426,6 +446,7 @@ export default function DevicePDPPage({
                       : "scale(1)",
                 }}
               />
+              )}
             </div>
 
             {/* Gallery Angle Selectors */}
@@ -671,9 +692,12 @@ export default function DevicePDPPage({
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                <span style={{ fontWeight: 800, fontSize: 15 }}>4. Choose your Airtime plan</span>
-                <span style={{ fontSize: 12, color: "#666" }}>5G at no extra cost</span>
+                <span style={{ fontWeight: 800, fontSize: 15 }}>4. Choose your SIM plan</span>
+                <span style={{ fontSize: 12, color: "#666" }}>Comes with your phone</span>
               </div>
+              <p style={{ fontSize: 13, color: "#555", margin: "0 0 12px" }}>
+                Every plan has unlimited UK calls &amp; texts. Pick how much data you need. The price shown is for your phone and SIM together.
+              </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {device.airtimePlans.map(plan => {
                   const isSelected = selectedPlanId === plan.id;
@@ -851,6 +875,11 @@ export default function DevicePDPPage({
                 Includes {currentPlan.data}, unlimited mins &amp; texts. Free tracked next-day DPD delivery.
               </div>
 
+              <div style={{ marginBottom: 14 }}>
+                <WhatsAppInline
+                  message={`Hi, I'm interested in the ${device.model} ${selectedStorage.size} in ${selectedColor.name} at £${finalMonthly}/mo (${contractMonths} months). Can you help?`}
+                />
+              </div>
               <div style={{ display: "flex", gap: 12 }}>
                 <button
                   type="button"
@@ -1103,8 +1132,9 @@ export default function DevicePDPPage({
         </section>
       </main>
 
-      {/* 8. STICKY BOTTOM PURCHASE BAR */}
+      {/* 8. STICKY BOTTOM PURCHASE BAR (the chat and WhatsApp buttons sit above it: see .device-buybar in globals.css) */}
       <div
+        className="device-buybar"
         style={{
           position: "fixed",
           bottom: 0,
@@ -1121,17 +1151,17 @@ export default function DevicePDPPage({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <img
-            src={selectedColor.image}
-            alt={device.model}
-            style={{ width: 44, height: 44, objectFit: "contain" }}
-          />
+          {device.art ? (
+            <PhoneArt kind={device.art} hex={selectedColor.hex} height={44} title={device.model} style={{ filter: "none" }} />
+          ) : (
+            <img src={selectedColor.image} alt={device.model} style={{ width: 44, height: 44, objectFit: "contain" }} />
+          )}
           <div>
             <div style={{ fontWeight: 800, fontSize: 14, color: "#000" }}>
               {device.model} ({selectedStorage.size})
             </div>
             <div style={{ fontSize: 12, color: "#666" }}>
-              Colour: {selectedColor.name} · {contractMonths} months
+              Colour: {selectedColor.name} · {currentPlan.data} SIM plan · {contractMonths} months
             </div>
           </div>
         </div>
@@ -1167,6 +1197,7 @@ export default function DevicePDPPage({
 
       {/* Embedded Chat Widget */}
       <ChatWidget />
+      <WhatsAppFloat />
     </div>
   );
 }

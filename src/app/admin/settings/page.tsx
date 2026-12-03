@@ -328,6 +328,24 @@ export default function SettingsPage() {
                 </select>
               </div>
               <div className="form-row">
+                <div className="label-block">
+                  <h4>Public WhatsApp number</h4>
+                  <p>Shown on the shop as &ldquo;WhatsApp us&rdquo; and in customer emails. UK format, e.g. +44 7700 900123.</p>
+                </div>
+                <input
+                  value={settings.whatsapp.displayNumber ?? ""}
+                  placeholder="+44 7…"
+                  onChange={e => {
+                    setSettings(s => ({
+                      ...s,
+                      whatsapp: { ...s.whatsapp, displayNumber: e.target.value },
+                    }));
+                    setDirty(true);
+                  }}
+                  className="mono"
+                />
+              </div>
+              <div className="form-row">
                 <div className="label-block"><h4>Phone number ID</h4><p>Get this from Meta Business.</p></div>
                 <input
                   value={settings.whatsapp.phoneNumberId}

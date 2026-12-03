@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { alertNewOrder, confirmOrderToCustomer, notifyDispatched } from "@/lib/notify";
+import { alertNewOrder, confirmOrderToCustomer, notifyDelivered, notifyDispatched } from "@/lib/notify";
 import { rateLimit } from "@/lib/rateLimit";
 import { readDb, writeDb, addOrderToDb } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
@@ -86,7 +86,7 @@ const PatchOrderSchema = z.object({
   trackingNumber: z.string().trim().max(60).optional(),
 });
 
-/** Staff update status/tracking; moving to "dispatching" emails the customer once. */
+/** Staff update status/tracking; moving to "dispatching" or "delivered" emails the customer once each. */
 export async function PATCH(req: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -99,6 +99,7 @@ export async function PATCH(req: Request) {
   if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
 
   const wasDispatched = order.status === "dispatching" || order.status === "delivered";
+  const wasDelivered = order.status === "delivered";
   if (body.trackingNumber !== undefined) order.trackingNumber = body.trackingNumber;
   if (body.status) order.status = body.status;
   await writeDb(db);
@@ -106,6 +107,10 @@ export async function PATCH(req: Request) {
   if (!wasDispatched && order.status === "dispatching") {
     const settings = db.settings;
     after(() => notifyDispatched(settings, order));
+  }
+  if (!wasDelivered && order.status === "delivered") {
+    const settings = db.settings;
+    after(() => notifyDelivered(settings, order));
   }
   return Response.json({ order });
 }

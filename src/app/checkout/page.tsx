@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ThreeLogo } from "@/components/ThreeLogo";
+import { WhatsAppFloat, WhatsAppInline } from "@/components/WhatsAppButton";
 import type { OrderRecord } from "@/lib/store";
 
 type BasketItem = {
@@ -191,8 +192,15 @@ export default function CheckoutPage() {
           </div>
         </header>
 
+        <WhatsAppFloat />
         <main style={{ padding: "48px 0" }}>
           <div className="three-container" style={{ maxWidth: 840 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
+              <WhatsAppInline
+                message={`Hi, where is my order ${confirmedOrder.id}?`}
+                label="Track this order on WhatsApp"
+              />
+            </div>
             <div
               style={{
                 background: "#ffffff",
@@ -362,6 +370,7 @@ export default function CheckoutPage() {
   // =========================================================================
   return (
     <div className="three-page">
+      <WhatsAppFloat />
       {/* Top utility */}
       <header className="three-top-utility">
         <div className="three-container three-top-utility__inner">

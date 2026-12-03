@@ -8,6 +8,7 @@ import {
   simFreePhones,
   refurbPhones,
 } from "./plans";
+import { storefrontCatalogue } from "./productSearch";
 
 function money(n: number): string {
   return `£${n.toFixed(2).replace(/\.00$/, "")}`;
@@ -52,6 +53,9 @@ const refurbLines = refurbPhones.map(p =>
 );
 
 export const PLAN_CATALOGUE = `
+SHOP PRODUCT PAGES (what customers see on this website; quote these first and link the page):
+${storefrontCatalogue()}
+
 CONTRACT DEALS (source: fonehouse.co.uk, GBP):
 ${dealsLines.join("\n")}
 

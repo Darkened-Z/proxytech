@@ -1,3 +1,5 @@
+import { buildLineup, type PhoneArtKind, type Series } from "./lineup";
+
 export type DeviceColor = {
   name: string;
   hex: string;
@@ -51,6 +53,11 @@ export type DeviceDetail = {
   whatsInTheBox: { name: string; icon: string }[];
   specs: DeviceSpecCategory[];
   tradeInBonus: number;
+  /** Drawn phone shown in the selected colour (Apple/Samsung range). Without it the colour image is used. */
+  art?: PhoneArtKind;
+  series?: Series;
+  /** How the AI matches loose wording when the name has no number, e.g. "iPhone 17 Air". */
+  searchAs?: string;
 };
 
 export const DEVICE_CATALOGUE: Record<string, DeviceDetail> = {
@@ -845,6 +852,10 @@ export const DEVICE_CATALOGUE: Record<string, DeviceDetail> = {
     tradeInBonus: 400,
   },
 };
+
+// The Apple and Samsung range (iPhone 16/17/18, Galaxy S24/S25/S26, Z Fold & Flip) comes from lineup.ts and
+// replaces the older hand-written Apple/Samsung entries above with the same slugs.
+Object.assign(DEVICE_CATALOGUE, buildLineup());
 
 export function getDeviceBySlug(slug: string): DeviceDetail {
   if (DEVICE_CATALOGUE[slug]) {

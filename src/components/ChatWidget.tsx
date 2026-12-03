@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ThreeLogo } from "./ThreeLogo";
+import { WhatsAppChatLink } from "./WhatsAppButton";
 
 type PriceCard = { label: string; price: string; info: string; cta: string };
 type Msg = {
@@ -322,7 +323,8 @@ export function ChatWidget({ defaultOpen = false }: { defaultOpen?: boolean }) {
             Online · UK 5G Specialist
           </div>
         </div>
-        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <WhatsAppChatLink />
           <button
             onClick={resetChat}
             title="Start new chat"

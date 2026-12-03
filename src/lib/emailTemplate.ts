@@ -85,8 +85,17 @@ export function renderTransactional(
   brand: EmailBrand,
   heading: string,
   paragraphs: string[],
-  rows: [string, string][] = []
+  rows: [string, string][] = [],
+  opts: { cta?: { label: string; url: string }; note?: string } = {}
 ): { html: string; text: string } {
+  const cta =
+    // Our own links (app URL, wa.me); http is allowed so local dev links work.
+    opts.cta && /^https?:\/\/[^\s"<>]+$/i.test(opts.cta.url)
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 22px"><tr><td style="background:#1d1d1f;border-radius:6px"><a href="${escapeHtml(opts.cta.url)}" style="display:inline-block;padding:12px 22px;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none">${escapeHtml(opts.cta.label)}</a></td></tr></table>`
+      : "";
+  const note = opts.note
+    ? `<p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#71717a">${escapeHtml(opts.note)}</p>`
+    : "";
   const table = rows.length
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:4px 0 20px;border-top:1px solid #ececef">${rows
         .map(
@@ -100,7 +109,7 @@ export function renderTransactional(
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <tr><td style="padding:28px 28px 4px;font-size:13px;font-weight:700;letter-spacing:.04em;color:#e2533d;text-transform:uppercase">${escapeHtml(brand.businessName)}</td></tr>
 <tr><td style="padding:8px 28px 8px"><h1 style="margin:0 0 14px;font-size:20px;color:#1d1d1f">${escapeHtml(heading)}</h1>
-${paragraphs.map(p => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#1d1d1f">${escapeHtml(p)}</p>`).join("")}${table}</td></tr>
+${paragraphs.map(p => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#1d1d1f">${escapeHtml(p)}</p>`).join("")}${table}${cta}${note}</td></tr>
 <tr><td style="padding:14px 28px 24px;border-top:1px solid #ececef;font-size:12px;color:#71717a">${escapeHtml(brand.businessName)} · ${escapeHtml(brand.websiteDomain)}</td></tr>
 </table></td></tr></table></body></html>`;
   const text = [heading, "", ...paragraphs, "", ...rows.map(([k, v]) => `${k}: ${v}`)].join("\n");

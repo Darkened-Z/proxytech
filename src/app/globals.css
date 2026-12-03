@@ -1878,3 +1878,85 @@ section.surface:first-of-type { border-top: none; }
   }
 }
 
+
+/* ---------- WhatsApp click-to-chat (shop) ---------- */
+.wa-float { position: fixed; left: 24px; bottom: 24px; z-index: 101; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.wa-float-btn {
+  display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 18px 0 14px; border: none; border-radius: 999px;
+  background: #25d366; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); transition: transform 150ms ease;
+}
+.wa-float-btn:hover { transform: translateY(-2px); background: #1fbe5b; }
+.wa-float-btn:focus-visible { outline: 3px solid #128c7e; outline-offset: 2px; }
+.wa-float-card {
+  width: 270px; padding: 14px 16px; border-radius: 12px; background: #fff; color: #111; border: 1px solid #e5e5e5;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); font-size: 13.5px; line-height: 1.45;
+}
+.wa-float-card strong { display: block; font-size: 14px; margin-bottom: 4px; }
+.wa-float-card p { margin: 0 0 10px; color: #555; }
+.wa-float-card button { border: none; background: #000; color: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.wa-inline {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; border: 2px solid #25d366;
+  color: #128c7e; background: #fff; font-weight: 700; font-size: 14px; text-decoration: none;
+}
+.wa-inline:hover { background: #e9fbef; }
+/* Same breakpoint as the full-width chat bar (780px): sit as a round icon just above it, never on top of it. */
+@media (max-width: 780px) {
+  .wa-float { left: auto; right: 16px; bottom: 92px; align-items: flex-end; }
+  .wa-float-btn { width: 54px; height: 54px; padding: 0; justify-content: center; border: 3px solid #fff; }
+  .wa-float-label { display: none; }
+}
+/* Product pages have a sticky "Get this deal" bar (~70px): lift the chat and WhatsApp buttons above it, and keep the open chat on top. */
+body:has(.device-buybar) .widget-closed { bottom: 92px; }
+body:has(.device-buybar) .wa-float { bottom: 96px; }
+body:has(.device-buybar) .widget-open { z-index: 1000; bottom: 92px; max-height: calc(100vh - 110px); }
+@media (max-width: 780px) {
+  body:has(.device-buybar) .widget-closed { bottom: 84px; }
+  body:has(.device-buybar) .wa-float { bottom: 164px; }
+  body:has(.device-buybar) .widget-open { bottom: 12px; max-height: none; }
+}
+/* The chat window and the floating WhatsApp button never overlap: the chat header has its own WhatsApp link. */
+body:has(.widget-open) .wa-float { display: none; }
+.wa-chat-link {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: #25d366; color: #fff; text-decoration: none; flex-shrink: 0;
+}
+.wa-chat-link:hover { background: #1fbe5b; }
+.wa-chat-link:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+
+/* ---------- Phones list (/phones) ---------- */
+.phones-hero { background: linear-gradient(135deg, #fdf2f0 0%, #fff 60%, #fff2f0 100%); border-bottom: 1px solid #f0e2df; padding: 36px 0 24px; }
+.phones-hero h1 { font-size: 40px; margin: 0 0 10px; letter-spacing: -0.5px; }
+.phones-hero p { max-width: 760px; color: #444; font-size: 16px; line-height: 1.5; margin: 0 0 20px; }
+.phones-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.phones-filters button { padding: 8px 16px; border-radius: 999px; border: 1px solid #e0d0ce; background: #fff; color: #222; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.phones-filters button.on { background: #000; color: #fff; border-color: #000; }
+.phones-group { margin-bottom: 40px; }
+.phones-group h2 { font-size: 24px; margin: 0 0 16px; }
+.phones-group h2 span { font-size: 13px; color: #888; font-weight: 500; margin-left: 6px; }
+.phones-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.phones-card { position: relative; background: #fff; border: 1px solid #f0e2df; border-radius: 20px; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 8px; transition: box-shadow .15s, transform .15s; }
+.phones-card:hover { box-shadow: 0 12px 30px rgba(0,0,0,.07); transform: translateY(-2px); }
+.phones-badge { position: absolute; top: 14px; left: 14px; background: #ff7b67; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .6px; padding: 3px 9px; border-radius: 999px; z-index: 1; }
+.phones-art { height: 230px; display: grid; place-items: center; background: radial-gradient(circle at center, #fff4f1 0%, #fff 70%); border-radius: 14px; }
+.phones-card h3 { font-size: 18px; margin: 4px 0 0; }
+.phones-card h3 a { color: #000; text-decoration: none; }
+.phones-colour-name { font-size: 13px; color: #666; }
+.phones-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.phones-swatches button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); cursor: pointer; padding: 0; box-shadow: inset 0 0 0 2px #fff; }
+.phones-swatches button.on { outline: 2px solid #000; outline-offset: 2px; }
+.phones-price { font-size: 14px; color: #333; margin-top: 4px; }
+.phones-price b { font-size: 22px; color: #000; }
+.phones-price small { display: block; color: #777; font-size: 12px; margin-top: 2px; }
+.phones-cta { margin-top: auto; text-align: center; background: #000; color: #fff; text-decoration: none; border-radius: 999px; padding: 10px 14px; font-size: 13px; font-weight: 700; }
+.phones-cta:hover { background: #ff7b67; color: #000; }
+.phones-note { color: #666; font-size: 13px; }
+.phones-note a { color: #d94830; font-weight: 700; }
+@media (max-width: 600px) {
+  .phones-hero h1 { font-size: 30px; }
+  .phones-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .phones-card { padding: 12px; }
+  .phones-art { height: 170px; }
+  .phones-art svg { height: 150px; width: auto; }
+  .phones-cta { font-size: 12px; padding: 9px 8px; }
+}

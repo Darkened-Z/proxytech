@@ -1,15 +1,18 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { readDb, recordChatExchange, recordCustomerMessage } from "@/lib/store";
+import { readDb, writeDb, recordChatExchange, recordCustomerMessage } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { generateBotReply } from "@/lib/bot";
-import { alertHandoff } from "@/lib/notify";
+import { alertHandoff, sendChatFollowUp } from "@/lib/notify";
+import { isValidEmail } from "@/lib/email";
 import { rateLimit } from "@/lib/rateLimit";
 import { hoursStatus } from "@/lib/hours";
 
 export const runtime = "nodejs";
 
 const SESSION_RE = /^web-[0-9a-f-]{36}$/i;
+const EMAIL_IN = /[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}/i;
+const EMAIL_OFFER = "Want these deals by email? Just type your email address.";
 
 const Body = z.object({
   sessionId: z.string().optional(),
@@ -91,6 +94,29 @@ export async function POST(req: Request) {
     });
   }
 
+  // Customer typed an email address: email them the deals and a summary of this chat.
+  const emailMatch = !isPreview ? lastUserMsg.match(EMAIL_IN) : null;
+  const email = emailMatch?.[0].replace(/[.,!?]+$/, "").toLowerCase();
+  if (email && isValidEmail(email)) {
+    const text = `Done, I've emailed a summary of this chat${
+      thread?.messages?.some(m => m.priceCard) ? " and the deals we talked about" : ""
+    } to **${email}**. It should arrive in a minute. Anything else I can help with?`;
+    return sse(async send => {
+      send("token", { text });
+      await recordChatExchange({ sessionId, channel: "web", userText: lastUserMsg, botText: text, meta: "EMAIL" });
+      const fresh = await readDb({ lists: ["conversations"], ids: { conversations: [sessionId] } });
+      const conv = fresh.conversations.find(c => c.id === sessionId);
+      if (conv) {
+        conv.email = email;
+        conv.tags = [...new Set([...(conv.tags ?? []), "Email shared"])];
+        await writeDb(fresh);
+        const settings = fresh.settings;
+        after(() => sendChatFollowUp(settings, conv, email));
+      }
+      send("done", { sessionId, meta: "EMAIL", escalated: false });
+    });
+  }
+
   return sse(async send => {
     const started = Date.now();
     const reply = await generateBotReply({
@@ -101,6 +127,12 @@ export async function POST(req: Request) {
     });
     const elapsed = Date.now() - started;
     const meta = `${reply.label} · ${elapsed}ms`;
+    const offered = thread?.email || thread?.messages?.some(m => m.text.includes(EMAIL_OFFER));
+    if (!isPreview && reply.priceCard && !reply.escalated && !offered) {
+      const extra = `\n\n${EMAIL_OFFER}`;
+      send("token", { text: extra });
+      reply.text += extra;
+    }
 
     if (!isPreview && lastUserMsg && reply.text) {
       const conv = await recordChatExchange({
