@@ -127,6 +127,23 @@ export async function alertNewOrder(settings: AppSettings, order: OrderRecord) {
   );
 }
 
+/** Catalogue sync failed or needs a person to review the draft. */
+export async function alertCatalogueSync(
+  settings: AppSettings,
+  subject: string,
+  paragraphs: string[],
+  rows: [string, string][]
+) {
+  await send(
+    { kind: "staff_alert", audience: "staff", ref: "catalogue-sync" },
+    settings.general.contactEmail,
+    subject,
+    renderTransactional(settings.general, subject, paragraphs, rows, {
+      cta: { label: "Open Plans & SIMs", url: `${appUrl()}/admin/plans` },
+    })
+  );
+}
+
 const itemRows = (order: OrderRecord): [string, string][] =>
   order.items.map(i => [i.name, [i.price, i.upfront].filter(Boolean).join(" · ")]);
 

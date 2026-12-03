@@ -1,8 +1,11 @@
 import { readDb, writeDb } from "@/lib/store";
 import { getAdmin, requireAdmin } from "@/lib/auth";
 import { discardDraft, getCatalogueState, publishDraft, rollback, saveDraft } from "@/lib/catalogue";
+import { getSyncLog, runCatalogueSync, syncHealth } from "@/lib/catalogueSync";
 
 export const runtime = "nodejs";
+// A manual "Sync from Fonehouse" fetches ~40 pages.
+export const maxDuration = 300;
 
 /**
  * GET                  live catalogue + draft/previous metadata (with diff) + custom admin rows
@@ -24,10 +27,11 @@ export async function GET(req: Request) {
     });
   }
 
-  const db = await readDb({ lists: ["customPlans", "customDevices"] });
+  const [db, log] = await Promise.all([readDb({ lists: ["customPlans", "customDevices"] }), getSyncLog()]);
   return Response.json({
     catalogue: live,
     state,
+    sync: { log: log.slice(0, 10), health: syncHealth(log) },
     customPlans: db.customPlans,
     customDevices: db.customDevices,
   });
@@ -46,15 +50,11 @@ export async function POST(req: Request) {
 
   try {
     switch (body.action) {
-      case "sync":
-        // The storage, review and publish steps are in place; the Fonehouse fetcher isn't yet.
-        return Response.json(
-          {
-            error:
-              "No Fonehouse sync source is set up yet. Import a catalogue JSON file to create a draft, or connect a feed.",
-          },
-          { status: 501 }
-        );
+      case "sync": {
+        // Manual syncs always stop at a draft for review.
+        const run = await runCatalogueSync("manual", admin.email);
+        return Response.json({ run }, { status: run.status === "failed" ? 502 : 200 });
+      }
 
       case "import": {
         const result = await saveDraft(body.catalogue, "import", typeof body.note === "string" ? body.note : undefined);

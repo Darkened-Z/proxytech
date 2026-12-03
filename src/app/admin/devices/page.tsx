@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Brand } from "@/lib/plans";
 import type { Catalogue, CatalogueState } from "@/lib/catalogue";
-import { CatalogueControls } from "@/components/CatalogueControls";
+import { CatalogueControls, type SyncInfo } from "@/components/CatalogueControls";
 
 type Kind = "All" | "New" | "SIM-free" | "Refurbished";
 const kinds: Kind[] = ["All", "New", "SIM-free", "Refurbished"];
@@ -57,6 +57,7 @@ export default function DevicesPage() {
   const [customRows, setCustomRows] = useState<Row[]>([]);
   const [baseRows, setBaseRows] = useState<Row[]>([]);
   const [catState, setCatState] = useState<CatalogueState | null>(null);
+  const [syncInfo, setSyncInfo] = useState<SyncInfo | null>(null);
   const [showAdd, setShowAdd] = useState(false);
 
   const [newBrand, setNewBrand] = useState<Brand>("Apple");
@@ -76,6 +77,7 @@ export default function DevicesPage() {
       if (Array.isArray(data.customDevices)) setCustomRows(data.customDevices);
       if (data.catalogue) setBaseRows(toRows(data.catalogue));
       if (data.state) setCatState(data.state);
+      if (data.sync) setSyncInfo(data.sync);
     } catch {
       // ignore
     }
@@ -133,7 +135,7 @@ export default function DevicesPage() {
         </div>
       </div>
 
-      <CatalogueControls state={catState} onChange={loadCatalogue} />
+      <CatalogueControls state={catState} sync={syncInfo} onChange={loadCatalogue} />
 
       {showAdd && (
         <div

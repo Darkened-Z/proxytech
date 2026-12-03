@@ -2,6 +2,22 @@
 
 import { useRef, useState } from "react";
 import type { CatalogueList, CatalogueState } from "@/lib/catalogue";
+import type { SyncRun, SyncStatus } from "@/lib/catalogueSync";
+
+export type SyncInfo = {
+  log: SyncRun[];
+  health: { last: SyncRun | null; lastSuccessAt: string | null; stale: boolean; failingStreak: number };
+};
+
+const STATUS_LABEL: Record<SyncStatus, string> = {
+  published: "auto-published",
+  review: "draft for review",
+  "no-change": "no changes",
+  failed: "failed",
+  skipped: "skipped",
+};
+
+const statusColour = (s: SyncStatus) => (s === "failed" ? "var(--signal)" : s === "review" ? "var(--warn, #d89b2b)" : "var(--ok)");
 
 const LIST_LABELS: Record<CatalogueList, string> = {
   phoneDeals: "Contract deals",
@@ -38,10 +54,19 @@ async function post(body: unknown) {
 }
 
 /** Live version line + Sync / Import / Export / Rollback, and the draft review panel when a draft exists. */
-export function CatalogueControls({ state, onChange }: { state: CatalogueState | null; onChange: () => void }) {
+export function CatalogueControls({
+  state,
+  sync,
+  onChange,
+}: {
+  state: CatalogueState | null;
+  sync: SyncInfo | null;
+  onChange: () => void;
+}) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string; details?: string[] } | null>(null);
   const [open, setOpen] = useState(false);
+  const [showLog, setShowLog] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const run = async (label: string, body: unknown, success: (d: Record<string, unknown>) => string) => {
@@ -94,9 +119,34 @@ export function CatalogueControls({ state, onChange }: { state: CatalogueState |
           <button
             className="btn"
             disabled={!!busy}
-            onClick={() => run("sync", { action: "sync" }, () => "Sync finished. Review the draft below.")}
+            onClick={async () => {
+              setBusy("sync");
+              setMessage(null);
+              try {
+                const { data } = await post({ action: "sync" });
+                const r = data.run as SyncRun | undefined;
+                if (!r) {
+                  setMessage({ kind: "err", text: data.error ?? "Sync failed" });
+                } else if (r.status === "failed") {
+                  setMessage({ kind: "err", text: "Sync failed. Live prices are unchanged.", details: r.reasons });
+                } else if (r.status === "no-change") {
+                  setMessage({ kind: "ok", text: `Fonehouse prices match the live catalogue (${r.parsed}/${r.pages} pages read).` });
+                } else {
+                  const t = r.totals;
+                  setMessage({
+                    kind: "ok",
+                    text: `Draft ready from ${r.parsed}/${r.pages} pages${t ? `: ${t.added} added, ${t.removed} removed, ${t.changed} changed` : ""}. Review it below, then publish.`,
+                    details: r.newModels?.length ? [`New models found: ${r.newModels.join(", ")}`] : undefined,
+                  });
+                  setOpen(true);
+                }
+                onChange();
+              } finally {
+                setBusy(null);
+              }
+            }}
           >
-            {busy === "sync" ? "Syncing…" : "Sync from Fonehouse"}
+            {busy === "sync" ? "Syncing… (up to 2 min)" : "Sync from Fonehouse"}
           </button>
           <button className="btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>
             {busy === "import" ? "Importing…" : "Import JSON"}
@@ -130,6 +180,60 @@ export function CatalogueControls({ state, onChange }: { state: CatalogueState |
           />
         </span>
       </div>
+
+      {sync && (
+        <div style={{ padding: "0 20px 10px", fontSize: 12, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {sync.health.last ? (
+            <span>
+              Last sync {when(sync.health.last.at)} ·{" "}
+              <span style={{ color: statusColour(sync.health.last.status) }}>{STATUS_LABEL[sync.health.last.status]}</span>
+            </span>
+          ) : (
+            <span style={{ color: "var(--muted)" }}>No Fonehouse sync has run yet. The daily sync runs at 05:00 UTC.</span>
+          )}
+          {sync.health.stale && sync.health.last && (
+            <span style={{ color: "var(--signal)" }}>
+              Prices may be out of date: no successful sync since {sync.health.lastSuccessAt ? when(sync.health.lastSuccessAt) : "setup"}.
+            </span>
+          )}
+          {sync.log.length > 0 && (
+            <button className="chip" onClick={() => setShowLog(v => !v)}>
+              {showLog ? "Hide" : "Sync history"} ({sync.log.length})
+            </button>
+          )}
+        </div>
+      )}
+
+      {sync && showLog && (
+        <div style={{ padding: "0 20px 12px", fontSize: 12 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <tbody>
+              {sync.log.map(r => (
+                <tr key={r.id} style={{ borderTop: "1px solid var(--line)", verticalAlign: "top" }}>
+                  <td className="mono" style={{ padding: "6px 8px 6px 0", whiteSpace: "nowrap" }}>{when(r.at)}</td>
+                  <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{r.trigger}</td>
+                  <td style={{ padding: "6px 8px", whiteSpace: "nowrap", color: statusColour(r.status) }}>{STATUS_LABEL[r.status]}</td>
+                  <td className="mono" style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>
+                    {r.pages !== undefined ? `${r.parsed}/${r.pages} pages` : ""}
+                    {r.totals ? ` · +${r.totals.added} −${r.totals.removed} ~${r.totals.changed}` : ""}
+                  </td>
+                  <td style={{ padding: "6px 0 6px 8px", color: "var(--muted)" }}>
+                    {[
+                      ...r.reasons,
+                      ...(r.failedPages ?? []).map(f => `${f.path}: ${f.error}`),
+                      r.delisted?.length ? `${r.delisted.length} model(s) no longer listed` : "",
+                      r.newModels?.length ? `new: ${r.newModels.join(", ")}` : "",
+                    ]
+                      .filter(Boolean)
+                      .slice(0, 5)
+                      .join(" · ")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {message && (
         <div
