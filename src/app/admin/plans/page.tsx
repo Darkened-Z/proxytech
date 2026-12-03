@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Network } from "@/lib/plans";
 import type { Catalogue, CatalogueState } from "@/lib/catalogue";
-import { CatalogueControls } from "@/components/CatalogueControls";
+import { CatalogueControls, type SyncInfo } from "@/components/CatalogueControls";
 
 type Kind = "All" | "Contract" | "SIM only";
 const kinds: Kind[] = ["All", "Contract", "SIM only"];
@@ -56,6 +56,7 @@ export default function PlansPage() {
   const [customRows, setCustomRows] = useState<Row[]>([]);
   const [baseRows, setBaseRows] = useState<Row[]>([]);
   const [catState, setCatState] = useState<CatalogueState | null>(null);
+  const [syncInfo, setSyncInfo] = useState<SyncInfo | null>(null);
   const [showAdd, setShowAdd] = useState(false);
 
   const [newKind, setNewKind] = useState<"Contract" | "SIM only">("Contract");
@@ -77,6 +78,7 @@ export default function PlansPage() {
       if (Array.isArray(data.customPlans)) setCustomRows(data.customPlans);
       if (data.catalogue) setBaseRows(toRows(data.catalogue));
       if (data.state) setCatState(data.state);
+      if (data.sync) setSyncInfo(data.sync);
     } catch {
       // ignore
     }
@@ -136,7 +138,7 @@ export default function PlansPage() {
         </div>
       </div>
 
-      <CatalogueControls state={catState} onChange={loadCatalogue} />
+      <CatalogueControls state={catState} sync={syncInfo} onChange={loadCatalogue} />
 
       {showAdd && (
         <div

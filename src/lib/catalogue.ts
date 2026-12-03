@@ -272,7 +272,7 @@ export function catalogueCounts(c: Catalogue): Record<CatalogueList, number> {
 const DATA_DIR = process.env.VERCEL ? path.join("/tmp", ".data") : path.join(process.cwd(), ".data");
 const FILE = path.join(DATA_DIR, "catalogue.json");
 
-type FileShape = Partial<Record<Slot, CatalogueSnapshot | null>>;
+type FileShape = Partial<Record<Slot, CatalogueSnapshot | null>> & { extra?: Record<string, unknown> };
 
 function readFile(): FileShape {
   try {
@@ -317,6 +317,29 @@ async function writeSlots(values: Partial<Record<Slot, CatalogueSnapshot | null>
     const { error } = await sb.from("app_state").delete().in("key", clear);
     if (error) throw error;
   }
+}
+
+/** Small catalogue-side state (e.g. the sync log), in app_state or the local catalogue file. */
+export async function readCatalogueValue<T>(key: string): Promise<T | null> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return (readFile().extra?.[key] as T | undefined) ?? null;
+  const { data, error } = await sb.from("app_state").select("data").eq("key", key).maybeSingle();
+  if (error) throw error;
+  return (data?.data as T | undefined) ?? null;
+}
+
+export async function writeCatalogueValue(key: string, value: unknown) {
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const file = readFile();
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(FILE, JSON.stringify({ ...file, extra: { ...file.extra, [key]: value } }), "utf8");
+    return;
+  }
+  const { error } = await sb
+    .from("app_state")
+    .upsert({ key, data: value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw error;
 }
 
 // ---------- live catalogue (cached) ----------
