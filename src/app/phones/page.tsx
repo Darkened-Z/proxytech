@@ -33,7 +33,7 @@ function PhoneCard({ d }: { d: DeviceDetail }) {
     <article className="phones-card">
       <span className="phones-badge">{d.badge}</span>
       <Link href={href} className="phones-art" aria-label={`${d.model} in ${colour.name}`}>
-        {d.art && <PhoneArt kind={d.art} hex={colour.hex} height={d.art === "galaxy-flip" ? 150 : 210} title={`${d.model} in ${colour.name}`} />}
+        {d.art && <PhoneArt kind={d.art} hex={colour.hex} height={210} title={`${d.model} in ${colour.name}`} />}
       </Link>
       <h3>
         <Link href={href}>{d.model}</Link>

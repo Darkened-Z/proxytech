@@ -420,7 +420,7 @@ export default function DevicePDPPage({
                 <PhoneArt
                   kind={device.art}
                   hex={selectedColor.hex}
-                  height={device.art === "galaxy-flip" ? 230 : 330}
+                  height={340}
                   title={`${device.model} in ${selectedColor.name}`}
                   style={{
                     transition: "transform 0.3s ease",
@@ -1152,7 +1152,7 @@ export default function DevicePDPPage({
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           {device.art ? (
-            <PhoneArt kind={device.art} hex={selectedColor.hex} height={44} title={device.model} style={{ filter: "none" }} />
+            <PhoneArt kind={device.art} hex={selectedColor.hex} height={44} title={device.model} view="back" style={{ filter: "none" }} />
           ) : (
             <img src={selectedColor.image} alt={device.model} style={{ width: 44, height: 44, objectFit: "contain" }} />
           )}

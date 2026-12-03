@@ -852,7 +852,7 @@ export function ThreeStorefront() {
                     <div key={d.slug} className="three-product-card">
                       <span className="three-product-tag">{d.badge}</span>
                       <Link href={`/devices/${d.slug}`} className="three-product-img-wrap">
-                        {d.art && <PhoneArt kind={d.art} hex={d.colors[0].hex} height={d.art === "galaxy-flip" ? 130 : 180} title={d.model} />}
+                        {d.art && <PhoneArt kind={d.art} hex={d.colors[0].hex} height={180} title={d.model} />}
                       </Link>
                       <h3>
                         <Link href={`/devices/${d.slug}`} style={{ textDecoration: "none", color: "inherit" }}>

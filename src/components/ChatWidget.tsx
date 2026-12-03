@@ -274,7 +274,7 @@ export function ChatWidget({ defaultOpen = false }: { defaultOpen?: boolean }) {
           <ThreeLogo size={20} fill="#000" />
         </span>
         <span className="text">
-          Chat with Three AI
+          Chat with Three
           <small style={{ color: "#ffaba9" }}>Live · Replies in ~2 sec</small>
         </span>
       </button>
